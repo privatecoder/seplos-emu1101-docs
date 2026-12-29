@@ -8,7 +8,7 @@ Examples (nothing is sent without --serial or --tcp):
   python3 -I maintenance_client.py stop --uart UART1 --tcp 192.0.2.1:8899
 
 EMU1101-EXT (EMU1101 Extended Firmware): custom firmware for Seplos BMS 2.0
-(EMU1101, hardware V16). Current profiles are Light 1.5.6 and Full 1.6.7;
+(EMU1101, hardware V16). Current profiles are Light 1.5.7 and Full 1.6.8;
 Light 1.5.4 and Full 1.6.4 are reference builders. Every versioned release uses
 1=enabled and 0=denied permission semantics. Only the 21-byte EXT05 identity is
 accepted. Marker command 64/02
@@ -40,9 +40,10 @@ import time
 
 INFO = {"status": "02", "info": "03", "diagnostics": "04", "start": "01C35A", "stop": "00C35A",
         "calibration-active": "0500", "calibration-primary": "0501",
-        "calibration-backup": "0502", "checkpoint-energy": "06", "ccl-ramp": "07", "set-ccl-ramp": "08"}
+        "calibration-backup": "0502", "checkpoint-energy": "06", "ccl-ramp": "07", "set-ccl-ramp": "08",
+        "soc-snapshot": "09", "soc-policy": "0A", "set-soc-policy": "0B"}
 HISTORY = {"history-oldest": "0000", "history-next": "0001"}
-READ_ACTIONS = frozenset(("ccl-ramp", "info", "diagnostics", *HISTORY,
+READ_ACTIONS = frozenset(("soc-snapshot", "soc-policy", "ccl-ramp", "info", "diagnostics", *HISTORY,
                           "calibration-active", "calibration-primary", "calibration-backup", "checkpoint-energy"))
 
 
@@ -69,14 +70,35 @@ def normalize_uart(value):
     return aliases[value]
 
 
-def request(action, address=0, uart="UART1", *, step=None):
+SOC_MODES = ("oem", "monitor", "active")
+SOC_STATES = SOC_MODES + ("suspended",)
+
+
+def request(action, address=0, uart="UART1", *, step=None, mode=None, threshold_mv=None, spread_mv=None):
     valid_address(address)
     if action == "set-ccl-ramp":
         if type(step) is not int or not 1 <= step <= 20:
             raise ValueError("CCL decrease step must be an integer from 1 to 20 A")
     elif step is not None:
         raise ValueError("--step is only valid with set-ccl-ramp")
+    if action == "set-soc-policy":
+        if mode not in SOC_MODES:
+            raise ValueError("specify --mode oem, monitor or active")
+        if mode == "oem":
+            if threshold_mv is not None or spread_mv is not None:
+                raise ValueError("OEM mode takes no threshold or spread")
+            threshold_mv, spread_mv = 3000, 0
+        else:
+            if type(threshold_mv) is not int or threshold_mv not in range(3510, 3600, 10):
+                raise ValueError("specify --threshold-mv 3510..3590 in steps of 10")
+            if type(spread_mv) is not int or not 0 <= spread_mv <= 100:
+                raise ValueError("specify --spread-mv 1..100 or 0 to disable the extra spread check")
+    elif any(x is not None for x in (mode, threshold_mv, spread_mv)):
+        raise ValueError("SOC options require set-soc-policy")
     uart = normalize_uart(uart)
+    if action == "set-soc-policy":
+        return frame(0x64, "0B%02X%02X%02X" % (
+            SOC_MODES.index(mode), (threshold_mv - 3000) // 10, spread_mv), address)
     if uart == "UART0" and action == "start":
         raise ValueError("Maintenance start is only available over UART1")
     if uart == "UART1" and address and action not in READ_ACTIONS and action != "set-ccl-ramp":
@@ -109,7 +131,7 @@ def parse_info(info):
         raise ValueError("unknown EMU1101-EXT info format or length; expected EXT05")
     flags = info[18]
     caps = int.from_bytes(info[19:21], "big")
-    if caps & ~0x001f:
+    if caps & ~0x007f or (caps & 0x20 and caps & 15 != 15) or (caps & 0x40 and caps != 127):
         raise ValueError("unknown EMU1101-EXT capability bits")
     result = {
         "base_version": ("%d.%02d.?" % (info[4], info[5])) if info[6] == 255 else "%d.%02d.%02d" % (info[4], info[5], info[6]),
@@ -122,11 +144,39 @@ def parse_info(info):
         "capabilities": caps, "uart1_history": bool(caps & 1),
         "calibration_pages": bool(caps & 2), "persisted_soc_contents": bool(caps & 4),
         "full_width_energy": bool(caps & 8), "configurable_ccl_decrease": bool(caps & 16),
+        "soc_snapshot": bool(caps & 32), "soc_policy": bool(caps & 64),
     }
     if flags & 128:
         result["hard_stop_default"] = bool(flags & 1)
         result["hard_stop"] = None  # Current state requires 47/Group0.
     return result
+
+
+def parse_soc_policy(info):
+    if len(info) != 5 or info[0] != 1:
+        raise ValueError("unknown SOC policy shape")
+    _, mode, code, spread, effective = info
+    if mode > 2 or effective not in ((2, 3) if mode == 2 else (0, mode)) or spread > 100 or (
+            not 51 <= code <= 59 if mode else code or spread):
+        raise ValueError("invalid SOC policy fields")
+    return dict(mode=SOC_MODES[mode], threshold_mv=3000 + 10 * code if mode else None,
+                spread_mv=spread, effective=SOC_STATES[effective])
+
+
+def parse_soc_snapshot(info):
+    if len(info) != 32 or info[0] != 1 or info[28] > 1 or info[29] > 2 or info[30] > 7 or info[31] > 3:
+        raise ValueError("unknown SOC snapshot")
+    def word(index):
+        return int.from_bytes(info[index:index+2], "big", signed=index == 8)
+    return dict(status=info[1], flags=info[2], event6=info[3], event1=info[4], event2=info[5],
+                native_full=bool(info[2] & 2), waiting=bool(info[3] & 2),
+                soc_tenths=word(6), current_cA=word(8), pack_cV=word(10),
+                highest_mv=word(12), lowest_mv=word(14), native_target_cV=word(16),
+                rounded_percent=info[18], gate=info[19], native_low=word(20),
+                native_high=word(22), policy_high=word(24), policy_low=word(26),
+                extra_wait=bool(info[28]), candidate=("none", "anchor", "wait")[info[29]],
+                blocker=("none", "inputs", "spread", "discharge", "waiting", "voltage dwell",
+                         "current dwell", "native gate or SOC")[info[30]], evaluated_mode=SOC_STATES[info[31]])
 
 
 def parse_ccl_ramp(info):
@@ -395,6 +445,9 @@ def main():
                            help="RS485 Ethernet gateway; configure its baudrate for the selected UART")
     parser.add_argument("--uart", type=normalize_uart, choices=("UART0", "UART1"), default="UART1", help="UART0=RS485-1/2 at19200; UART1=CAN-socket RS485 at9600")
     parser.add_argument("--address", type=int, default=0, help="Target pack0..21; on UART1 nonzero with addressed read commands")
+    parser.add_argument("--mode", choices=SOC_MODES)
+    parser.add_argument("--threshold-mv", type=int)
+    parser.add_argument("--spread-mv", type=int)
     parser.add_argument("--step", type=int, help="set-ccl-ramp: 1..20 A decrease per online pack per aggregate update")
     parser.add_argument("--no-wait", action="store_true", help="show the immediate ACK without waiting for the DIP update")
     parser.add_argument("--expected-slaves", type=int, metavar="N", help="expected physical slave count after stop (0..15); default: any positive count")
@@ -403,7 +456,8 @@ def main():
         if args.action != "stop" or not 0 <= args.expected_slaves <= 15:
             parser.error("--expected-slaves requires stop and a value from 0 to 15")
     try:
-        sent = request(args.action, args.address, uart=args.uart, step=args.step)
+        sent = request(args.action, args.address, uart=args.uart, step=args.step, mode=args.mode,
+                       threshold_mv=args.threshold_mv, spread_mv=args.spread_mv)
     except ValueError as error:
         parser.error(str(error))
     print("TX", sent.decode("ascii").rstrip("\r"))
@@ -415,6 +469,11 @@ def main():
     exchange = (lambda packet, timeout=3: exchange_serial(args.serial, packet, timeout, baud=19200) if args.uart=="UART0" else exchange_serial(args.serial, packet, timeout)) if args.serial else (
         lambda packet, timeout=3: exchange_tcp(args.tcp, packet, timeout))
     try:
+        if args.action in ("soc-snapshot", "soc-policy", "set-soc-policy"):
+            _, (identity_rtn, identity) = exchange(request("info", args.address, uart=args.uart))
+            flag = "soc_snapshot" if args.action == "soc-snapshot" else "soc_policy"
+            if identity_rtn or not parse_info(identity)[flag]:
+                raise ValueError("target lacks the requested SOC capability")
         if args.action == "set-ccl-ramp":
             _, (identity_rtn, identity) = exchange(request("info", args.address, uart=args.uart))
             if identity_rtn or not parse_info(identity)["configurable_ccl_decrease"]:
@@ -425,7 +484,11 @@ def main():
     print("RX", raw.decode("ascii", "replace").rstrip("\r"))
     if rtn:
         raise SystemExit("BMS returned RTN %02X" % rtn)
-    decoder = (parse_ccl_ramp if args.action in ("ccl-ramp", "set-ccl-ramp") else
+    if args.action == "set-soc-policy" and info[1:4].hex().upper() != sent[15:21].decode("ascii"):
+        raise SystemExit("SOC policy acknowledgement differs from request")
+    decoder = (parse_soc_snapshot if args.action == "soc-snapshot" else
+               parse_soc_policy if args.action in ("soc-policy", "set-soc-policy") else
+               parse_ccl_ramp if args.action in ("ccl-ramp", "set-ccl-ramp") else
                parse_history if args.action in HISTORY else
                parse_calibration if args.action.startswith("calibration-") else
                parse_checkpoint_energy if args.action == "checkpoint-energy" else
@@ -446,6 +509,7 @@ def main():
         hard_stop=("configurable (default=%s; state requires Group0)" % ("on" if details["hard_stop_default"] else "off")) if details["configurable_hard_stop"] else ("on" if details["hard_stop"] else "off")
         print("info-format=%d image-flags=0x%02X hard-stop=%s positive-flags=%s" % (details["info_format"], details["image_flags"], hard_stop, "yes" if details["positive_flags"] else "no"))
         print("diagnostics=%s checkpoint-before-reset=%s" % ("yes" if details["extended_diagnostics"] else "no", "yes" if details["checkpoint_before_reset"] else "no"))
+        print("soc-snapshot=%s soc-policy=%s" % (details["soc_snapshot"], details["soc_policy"]))
         print("configurable-ccl-decrease=%s" % details["configurable_ccl_decrease"])
         print("capabilities=0x%04X history=%s calibration=%s persisted-soc=%s full-width-energy=%s" % (
             details["capabilities"], details["uart1_history"], details["calibration_pages"],

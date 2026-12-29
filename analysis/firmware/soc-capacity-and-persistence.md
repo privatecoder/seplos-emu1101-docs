@@ -48,9 +48,11 @@ Afterwards the remaining capacity is clamped to 0 … full capacity.
 Enable check `0x8E0C`: plausible cells, minimum at least 2.000 V and maximum
 at most 4.300 V, and calibrated current zero point, for **more than 30 s**.
 The voltage rules first run on the 31st consecutive one-second call.
-A separate counter T counts seconds without active charging-current status
-bit7. Bit7 turns on at at least 3.01 A and off only below 2.81 A.
-While bit7 is active, T is reset to 0.
+A separate counter T counts eligible calls with charging-current status bit 7
+clear. An active bit resets T to zero. At `0x87A2–0x87C2` bit 7 sets at
+**≥ 3.00 A** and clears at **< 2.80 A**. From 2.80 through 2.99 A it retains
+its previous state. The slow loop evaluates the SOC rules at `0x61A4`
+before updating this status at `0x61CC`.
 
 Voltage rules at `0x8C08`; N is the number of series cells:
 
@@ -62,11 +64,20 @@ Voltage rules at `0x8C08`; N is the number of series cells:
 | 98% | Pack ≥ N×Vfull, lowest cell ≥3.350 V for >30 s | T >30 s | <95.0% |
 | 100% | Same full-voltage condition for >1800 s | T >30 s; sets full flag | <99.0% |
 
-Vfull is P0 **clamped to 3.450…3.500 V**, then quantized to 0.01 V in the code.
-For 16S, the resulting pack threshold is 55.20…56.00 V depending on P0.
-P0=3.550 V gives 56.00 V, not 56.80 V. Voltage hold time and T are independent
-counters: each voltage hold counter resets when its condition fails; high voltage can already be present during higher charging current;
-the SOC increase still waits for T.
+**Ordering matters.** On .13 the full write at `0x8D96` precedes the comparison at `0x8DAA` using the same original SOC. Below 95%, `0x8DC2` can overwrite Q with 98% in the same pass. The event check uses the previous rounded SOC. A low-cell correction at `0x8E08` can also replace Q. See [the 99% question, counterexamples and EXT options](../../mod/docs/firmware/full-detection.md).
+
+The 98% and 100% rules **share a voltage threshold and a hold counter**
+(`0x8D34–0x8DC2`, counter at `0x20001608`). The firmware clamps P0 to
+3.450…3.500 V, rounds down to a multiple of 10 mV, then multiplies by N.
+For 16S the pack threshold ranges from 55.20 to 56.00 V. Both P0 = 3.500 V
+and P0 = 3.550 V give 56.00 V. The test uses pack voltage and a separate
+minimum-cell check. It does not require every cell to reach Vfull.
+
+The voltage counter can advance while charging-current status bit 7 is set.
+A failed pack or minimum-cell voltage check resets it on an eligible call.
+The SOC correction also requires T > 30. The slow loop computes SOC before
+applying voltage corrections, so a change to Q appears in the computed SOC
+field on the next evaluation.
 
 These rules only increase SOC. The independent P2 rule at `0x8DC8` can reduce
 it to (P78+P79)/2: minimum cell ≤P2 and internal whole-percent SOC at least P78, with the same plausible-cell/current-calibration eligibility gate active for more than 30 s.
@@ -194,7 +205,7 @@ The counterexample holds Q at 5.4% and 3296 mV; at 3000 mV=P2, −1 A again dedu
 the one-second step.
 
 **Exceptions and distinctions:** native charging-current status bit7, asserted
-from 3.01 A, can bypass normal discharge locks including SOC protection.
+from 3.00 A, can bypass normal discharge locks including SOC protection.
 Automatic charge activation can temporarily clear protection bits. The delayed
 logical-off condition at `0x887C` requires UVP or the empty flag without
 charging; `SOC_whole <P79` alone is not that trigger. Normal discharge lock,
@@ -214,8 +225,8 @@ a separate behavior.
 1. **Full mark:** highest cell ≥ P0 (3.45 V) **and** lowest cell ≥ 3.350 V. It persists as long as the highest cell is ≥ 3.370 V **and** SOC ≥ 98 %.
 2. **Start:** the pack starts to **discharge** while the full mark is set. From now on the removed charge is summed up.
 3. **Abort** if
-   - the pack **charges for 30 s in a row**, or
-   - the pack **does not discharge for a total of 30 min** during the learning phase (pauses add up).
+   - the pack reaches **31 consecutive charging evaluations**, or
+   - the pack accumulates **1,801 non-discharge timer ticks** during learning (nominally just over 30 minutes, pauses add up).
 4. **Empty mark:** while discharging, the lowest cell reaches **≤ P2** (2.90 V).
 5. **Completion:** the pack is no longer discharging, the empty mark is set, and discharging lasted **≥ 1 h** in total.
    - New full capacity = removed charge + remaining capacity left.

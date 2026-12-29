@@ -10,6 +10,8 @@ Labelling: all effects have been **verified in the code of 06.12 and 06.13** (as
 
 > **Before interpreting charge warnings:** [Bank CCL, local 10 A limiting and charge protection](states-and-triggers.md#charge-warnings-bank-ccl-and-local-current-limiting). P0/P10 high-voltage warnings do not activate the local limiter; P50 overcurrent can, with BitGroup6.bit7 enabled.
 
+> **16.07 exception.** [AS45 uses the staged P82 byte for cell 5](oem-16-07.md#cell-5-and-the-parameter-buffer). Reading P82 alone cannot verify the active correction. Both 16.07 variants also use Group7.bit4 to enable UART3. Check the exact image before reusing a parameter export.
+
 ## 1. Storage, wire layout and XML exports
 
 ### RAM and positional wire layout
@@ -98,7 +100,7 @@ The English names were machine-translated from Chinese. The most common errors:
 
 | # | RAM (06.13) | Name in the file | correct meaning | Example value | what the firmware does with it |
 |---|---|---|---|---|---|
-| 0 | `0x1300` | Monomer high voltage alarm | **cell high-voltage warning** | 3.450 V | Event 2 bit 0. Triggers (if all packs) CCL 10 A. **Central to the SOC:** above 98.2 % the SOC only counts up if a cell is ≥ P0; 90 % rule; **100 % threshold = N × P0, limited to 3.45–3.50 V/cell** (55.20 V in the example configuration); full mark for capacity learning. *(confirmed)* |
+| 0 | `0x1300` | Monomer high voltage alarm | **cell high-voltage warning** | 3.450 V | Event 2 bit 0. Triggers (if all packs) CCL 10 A. **Central to the SOC:** above 98.2 % the SOC only counts up if a cell is ≥ P0; 90 % rule; [98% and 100% corrections share a pack threshold](soc-capacity-and-persistence.md#2-automatic-corrections-without-ovp) derived from P0 clamped to 3.45–3.50 V per cell (55.20 V in the example configuration); full mark for capacity learning. *(confirmed)* |
 | 1 | `0x1302` | Monomer high pressure recovery | return of cell high-voltage warning | 3.350 V | Hysteresis for P0. Also: no SOC drift in standby as long as a cell is ≥ P1. *(confirmed)* |
 | 2 | `0x1304` | Monomer low pressure alarm | **cell undervoltage warning** | 2.900 V | Event 2 bit 2. SOC jumps to (P78+P79)/2 = 10 % if a cell ≤ P2 and SOC ≥ P78. Discharge counting holds when rounded whole-percent SOC < P79+1 and all cells > P2; with P79=5, the displayed value can be around 5.4 %, not necessarily 6 %. Empty mark for capacity learning. *(confirmed)* |
 | 3 | `0x1306` | Monomer low pressure recovery | return of cell undervoltage warning | 3.100 V | Hysteresis for P2. Also clears the full flag when the highest cell falls to ≤ P3. *(confirmed)* |
@@ -366,7 +368,7 @@ Detailed derivation: [States and triggers](states-and-triggers.md).
 
 1. **P58/P59 when writing back:**49/3A sets learned full capacity to its command value without changing parameter P58. A1 instead adjusts it to P58 if the difference is at least 10 Ah. P59 is a stored boot fallback, not a measured value;49/3B sets only live remaining charge. [Ports and conditions](../../mod/docs/firmware/uart-write-capabilities.md).
 2. **Pack OVP off, CVL = pack OVP value:** intended or not, the combination works: the inverter charges up to 56.0 V, the cells are protected by the cell OVP of 3.65 V. At 56.0 V / 16 = 3.50 V on average there is a margin to 3.65 V as long as the cells do not drift far apart.
-3. **P10 = 16 × P0 (55.20 V):** from 55.20 V every pack warns; with each warning pack the CCL drops by P50 / 2 (50 A in the example), as soon as all packs warn, 10 A total applies. With four equally sharing packs this would be 2.5 A per pack; actual sharing is not guaranteed. The 100% correction separately requires the full-voltage hold for >1800 s and current-status Bit7 inactive for >30 s (set at ≥3.01 A, cleared below 2.81 A); total CCL alone does not establish those per-pack conditions.
+3. **P10 = 16 × P0 (55.20 V):** from 55.20 V every pack warns; with each warning pack the CCL drops by P50 / 2 (50 A in the example), as soon as all packs warn, 10 A total applies. With four equally sharing packs this would be 2.5 A per pack; actual sharing is not guaranteed. The 100% correction separately requires the full-voltage hold for >1800 s and current-status Bit7 inactive for >30 s (set at ≥3.00 A, cleared below 2.80 A); total CCL alone does not establish those per-pack conditions.
 4. **Balancing from 3.40 V (P8)** with start from 30 mV spread (P62): with well-matched cells balancing is almost never active. This matches the behaviour observed in practice.
 5. **Cell heating off (BitGroup3 bit 6):** the normal heater output and minimum heating CCL are disabled; the native temperature-request bit has its own evaluation. Fitted heating hardware is not established by this example.
 6. **Reverse polarity and connection fault (BitGroup5 bit 5/6) off:** the reverse polarity report is not implemented in the firmware at all; the connection fault would be a hardware input (P82 has no effect).

@@ -171,6 +171,37 @@ class FlashGapTests(unittest.TestCase):
             self.invoke(['--address', '7'])
         queries = [raw for raw in ports[0].sent if raw.startswith(b'~') and raw[7:9] == b'51']
         self.assertEqual(len(queries), 3)
+
+    def test_late_fragmented_application_reply_after_wfg(self):
+        fake, ports = self.fake_port()
+        original_read, original_send = fake.read_until, fake.send
+        clock = [0.]
+        chunks = []
+        def send(port, packet, discard_pending=True):
+            if chunks and chunks[0][0] <= clock[0] and discard_pending:
+                raise RuntimeError('Pending serial bytes would be discarded')
+            original_send(port, packet, discard_pending)
+            if packet[7:9] == b'51' and any(p[4:7] == b'WFG' for p in port.sent):
+                self.assertEqual(sum(p[7:9] == b'51' for p in port.sent), 2)
+                reply = self.module.ascii_frame(0x20, 7, 0, bytes(range(32)).hex().upper())
+                chunks.extend([(.35, reply[:13]), (1.1, reply[13:])])
+        def read(port, done, timeout):
+            if not chunks:
+                return original_read(port, done, timeout)
+            end = clock[0] + timeout
+            buf = b''
+            while chunks and chunks[0][0] <= end:
+                clock[0], part = chunks.pop(0)
+                buf += part
+                if done(buf):
+                    return buf
+            clock[0] = end
+            return buf
+        with patch.object(self.module, 'Port', fake), patch.object(fake, 'send', send), \
+             patch.object(fake, 'read_until', read), patch.object(self.module.time, 'monotonic', lambda: clock[0]), \
+             patch.object(self.module.time, 'sleep', lambda s: clock.__setitem__(0, clock[0]+s)):
+            self.invoke(['--address', '7'])
+        self.assertFalse(chunks)
         self.assertTrue(ports[0].closed)
 
     def test_unsupported_bootloader_package_cannot_erase(self):

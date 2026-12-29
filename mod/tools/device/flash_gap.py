@@ -97,10 +97,37 @@ def application_info(port, address, timeout):
     """Read a complete, checksummed 0x51 reply from the selected pack."""
     port.send(ascii_frame(0x20, address, 0x51))
     raw = port.read_until(lambda data: data.endswith(b"\r"), timeout)
+    return decode_application_info(raw, address)
+
+
+def decode_application_info(raw, address):
     result, info = entry.ascii.parse_response(raw, address)
     if result or len(info) < 12:
         raise ValueError("Invalid 0x51 response or incomplete version information")
     return info
+
+
+def wait_for_application(port, address, timeout=20):
+    request = ascii_frame(0x20, address, 0x51)
+    deadline = time.monotonic() + timeout
+    first_probe = True
+    while time.monotonic() < deadline:
+        # After the first probe, queued bytes may answer the same read-only
+        # request. Never flush them or relax the checks on bootloader writes.
+        port.send(request, discard_pending=first_probe)
+        first_probe = False
+        raw = port.read_until(lambda data: b"\r" in data, min(1.0, deadline - time.monotonic()))
+        if not raw:
+            continue
+        if b"\r" not in raw:
+            raw += port.read_until(lambda data: b"\r" in data, deadline - time.monotonic())
+        if raw.count(b"\r") != 1 or not raw.endswith(b"\r") or not raw.startswith(request[:7]):
+            raise ValueError("Incomplete, foreign or ambiguous post-flash application reply")
+        try:
+            return decode_application_info(raw, address)
+        except ValueError:
+            continue
+    raise RuntimeError("Application did not return")
 
 
 def prepare_image(path):
@@ -146,18 +173,11 @@ def flash_session(port, prepared, *, gap_ms=350, address=0):
         if command != b"WFG":
             time.sleep(gap)
     elapsed = time.monotonic() - started
-    deadline = time.monotonic() + 20
-    while time.monotonic() < deadline:
-        try:
-            info = application_info(port, address, .3)
-        except ValueError:
-            time.sleep(.1)
-            continue
-        port.log.write("STATE done; app back\n")
-        return dict(blocks=(len(stream)+255)//256, elapsed_seconds=elapsed,
-                    application_return_seconds=time.monotonic()-started,
-                    version_hex=info[10:12].hex(), application_info_hex=info.hex())
-    raise RuntimeError("Application did not return")
+    info = wait_for_application(port, address)
+    port.log.write("STATE done; app back\n")
+    return dict(blocks=(len(stream)+255)//256, elapsed_seconds=elapsed,
+                application_return_seconds=time.monotonic()-started,
+                version_hex=info[10:12].hex(), application_info_hex=info.hex())
 
 
 def main():

@@ -7,7 +7,9 @@ BMS 2.0 (EMU1101, hardware V16). EMU1101 identifies the OEM platform independent
 of product generation and hardware revision. EXT covers access control,
 diagnostics, persistence and correctness fixes, including future extensions.
 
-Current published profiles are **Light 1.5.6** and **Full 1.6.7**. Firmware contracts:
+Current published profiles are **Light 1.5.7** and **Full 1.6.8**. Firmware contracts:
+
+[Why 99% can persist and how recharge waiting works](full-detection.md) covers the 12 operating questions. Both profiles expose a live snapshot. Full 1.6.8 adds per-pack Monitor and Active modes. OEM behavior is the default.
 
 - [EMU1101-EXT Light 1.5.3 and later](ext-light.md): lightweight diagnostics and UART1 power/RTC access control.
 - [EMU1101-EXT Full 1.6.3 and later](ext-full.md): persistent pack lock, verified reset and configurable hard stop.
@@ -40,7 +42,9 @@ Versioned Light releases start at 1.5.3; versioned Full releases start at 1.6.3.
 | Atomic scheduler cleanup preserving the controlled wake update | 1.5.5 | 1.6.5 |
 | Validated early UART0 poll completion; 150 ms remains the timeout | 1.5.6 | 1.6.6 |
 | Persistent configurable downward CCL step, 64/07–08 | Unavailable | 1.6.7 |
+| Live SOC snapshot, 64/09 | 1.5.7 | 1.6.8 |
+| Per-pack final qualification, 64/0A–0B | Unavailable | 1.6.8 |
 
-Later releases retain these functions within their branch. Capability discovery and exact image identity remain necessary: current clients require the EXT signature, format 05 and the exact 21-byte identity layout. The published patcher builds Light 1.5.4/1.5.5/1.5.6 and Full 1.6.4/1.6.5/1.6.6/1.6.7. Current image filenames, build IDs, hashes and test counts describe those concrete builds rather than the introduction of inherited functions.
+Later releases retain these functions within their branch. Capability discovery and exact image identity remain necessary: current clients require the EXT signature, format 05 and the exact 21-byte identity layout. The published patcher builds Light 1.5.4/1.5.5/1.5.6/1.5.7 and Full 1.6.4/1.6.5/1.6.6/1.6.7/1.6.8. Current image filenames, build IDs, hashes and test counts describe those concrete builds rather than the introduction of inherited functions.
 
 [Release metadata](../../firmware/releases/README.md) binds exact images to checksums and build IDs. [Release history](../../firmware/CHANGELOG.md) records version differences. OEM parameters and protocols remain in [analysis](../../../analysis/README.md).

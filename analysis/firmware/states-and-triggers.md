@@ -59,7 +59,7 @@ Byte `0x200000AC`, checked in 06.12 and 06.13 (logic identical). All current thr
 | 4 | **Standby** | neither bit 0 nor bit 1 | bit 0 or 1 set; on "off" | `0x84A0` / `0x870C` |
 | 5 | **Off (shutdown)** | button > 3 s, external switch (BitGroup7 bit 0), standby shutdown (parameter 77, BitGroup7 bit 1), control command 0x45 type 4 or 60 s of undervoltage/empty flag without charging (`0x887C`–`0x88C2`); normal discharge inhibit with charging-recovery exception ([power reference](power-on-off.md#discharge-permission-and-recovery-priority)), no general charge inhibit | charging detected (bit 1), button, switch low, control command type 4 with value 0x10; port > P15 if internal cause bits permit wakeup | `0x870C`, `0x87B8`, `0x0A3C` / `0x8978`, `0x8A24`, `0x0A3C` |
 | 6 | **Discharge current ≥ 3 A** | I ≤ −3.00 A | I > −2.80 A | `0x84A0` / `0x870C` |
-| 7 | **Charge current ≥ 3 A** | I ≥ +3.01 A | I < +2.81 A | same |
+| 7 | **Charge current ≥ 3 A** | I ≥ +3.00 A | I < +2.80 A | same |
 
 - Bit 7 is evaluated by the SOC calibration: the voltage rules for 98/100 % only take effect after current-status Bit7 has remained inactive for **more than 30 s** (see [SOC correction prerequisites](soc-capacity-and-persistence.md#2-automatic-corrections-without-ovp)). No reader was found for bit 6. Both are only visible in the intra-pack response 0x5A. In 0x44 the firmware only reports `& 0x33` (bits 0, 1, 4, 5).
 - Bits 0/1 are the basis for everything that requires "charging"/"discharging", e.g. the [energy counters](#energy-and-cycle-counters) and the charge/discharge temperature limits.
@@ -117,7 +117,7 @@ Manufacturer thresholds, pinout variants and documentation inconsistencies are l
 
 ## Charge warnings, bank CCL and local current limiting
 
-**A high-voltage warning does not impose a local 10 A pack-current limit.** The bank-wide CAN request, the individual pack's hardware current limiter and charge protection are separate mechanisms. The distinctions below come from OEM 16.06.12/16.06.13; EMU1101-EXT Full 1.6.3–1.6.7 retains these warning/limiter triggers. Full 1.6.7 can change the bank CCL descent step, not those local triggers; see [versioned timing examples](../../mod/docs/firmware/early-polling.md#calculated-timing-across-firmware-versions). Its configurable recharge hard stop is a [separate charge-inhibit policy](intermittent-recharge-soft-vs-hard-stop.md).
+**A high-voltage warning does not impose a local 10 A pack-current limit.** The bank-wide CAN request, the individual pack's hardware current limiter and charge protection are separate mechanisms. The distinctions below come from OEM 16.06.12/16.06.13; EMU1101-EXT Full 1.6.3–1.6.8 retains these warning/limiter triggers. Full 1.6.7 and later can change the bank CCL descent step, not those local triggers; see [versioned timing examples](../../mod/docs/firmware/early-polling.md#calculated-timing-across-firmware-versions). Its configurable recharge hard stop is a [separate charge-inhibit policy](intermittent-recharge-soft-vs-hard-stop.md).
 
 | Condition | Bank-level effect | Local pack effect |
 |---|---|---|
@@ -180,7 +180,7 @@ P70 only counts short-term overcurrent and short circuit, not the normal charge/
 
 - Within the window, the latch of cell/pack UVP, empty flag and SOC protection is cleared every second. The MOSFETs close, and a charger can detect the battery.
 - Abort after 5 s if a cell is ≤ P9, a discharge current ≥ 3 A flows or a MOSFET path is off.
-- Success: charging-current status Bit7 (set at 3.01 A, cleared below 2.81 A) for more than 5 s or lowest cell > P7 resets the attempt counter.
+- Success: charging-current status Bit7 (set at 3.00 A, cleared below 2.80 A) for more than 5 s or lowest cell > P7 resets the attempt counter.
 - Because the voltage evaluation immediately sets UVP again as long as a cell is ≤ P6, this only helps in the range P6 < cell ≤ P7.
 - **Caution:** BitGroup6 bit 4 at the same time **disables** the charge lock "cell < P9" (event 6 bit 4). In the example configuration (bit 4 on), this deep discharge lock is therefore ineffective.
 

@@ -32,21 +32,24 @@ Output directories must be new and their parent must exist. Inputs are never ove
 SEPLOS_OUTPUT_ROOT="$(mktemp -d /private/tmp/seplos-ext-builds.XXXXXX)"
 SEPLOS_INPUT="$SEPLOS_PROJECT/vendor/firmware/CAN1101[V16.06.13_PN01_250607].ehex"
 "$SEPLOS_PYTHON" -I "$SEPLOS_PATCHER/seplos_patch.py" analyze "$SEPLOS_INPUT" \
-  --ext-version 1.5.6 --base-revision 13 \
-  --out "$SEPLOS_OUTPUT_ROOT/ext156-analysis-new"
+  --ext-version 1.5.7 --base-revision 13 \
+  --out "$SEPLOS_OUTPUT_ROOT/ext157-analysis-new"
 "$SEPLOS_PYTHON" -I "$SEPLOS_PATCHER/seplos_patch.py" patch "$SEPLOS_INPUT" \
-  --ext-version 1.5.6 --base-revision 13 \
-  --out "$SEPLOS_OUTPUT_ROOT/ext156-build-new"
+  --ext-version 1.5.7 --base-revision 13 \
+  --out "$SEPLOS_OUTPUT_ROOT/ext157-build-new"
 "$SEPLOS_PYTHON" -I "$SEPLOS_PATCHER/seplos_patch.py" patch "$SEPLOS_INPUT" \
-  --ext-version 1.6.7 --base-revision 13 \
-  --out "$SEPLOS_OUTPUT_ROOT/ext167-build-new"
+  --ext-version 1.6.8 --base-revision 13 \
+  --out "$SEPLOS_OUTPUT_ROOT/ext168-build-new"
 ```
 
-Current profiles are Light 1.5.6 and Full 1.6.7; explicit Light 1.5.4/1.5.5 and Full 1.6.4/1.6.5/1.6.6 reference builders remain available. `--ext-version` is required. Group0.bit3=1 permits UART1 power/RTC; 0 denies it. This rule applies throughout both versioned branches. `--hard-stop preserve` is default. Light releases from 1.5.3 use an immutable static hard-stop image option. Full releases from 1.6.3 provide runtime Group0 selection; `--hard-stop enable` selects only the inherited image default, and explicit Group0 selection still wins. Existing OEM-SP80 inputs retain their default. There is no operation to disable a previously static-hard-stop-patched input.
+Current profiles are Light 1.5.7 and Full 1.6.8. Explicit Light 1.5.4/1.5.5/1.5.6 and Full 1.6.4/1.6.5/1.6.6/1.6.7 reference builders remain available. `--ext-version` is required. Group0.bit3=1 permits UART1 power/RTC; 0 denies it. This rule applies throughout both versioned branches. `--hard-stop preserve` is default. Light releases from 1.5.3 use an immutable static hard-stop image option. Full releases from 1.6.3 provide runtime Group0 selection; `--hard-stop enable` selects only the inherited image default, and explicit Group0 selection still wins. Existing OEM-SP80 inputs retain their default. There is no operation to disable a previously static-hard-stop-patched input.
 
 The third OEM version component is not present in the native 51 source. Without `--base-revision`, 64/03 uses FF for unknown. A supplied 13 is recorded as a caller declaration; it is not inferred from the filename or treated as native code proof. Major/minor version comes from actual OEM execution.
 
 ## Compatibility and publication
+
+**Light 1.5.7 and Full 1.6.8 accept only the pinned PN01 250607 application** with SHA-256 `5c36a7e08fb881b3c2ca6a22888ecb63585c3eb6811fb67b67cc9d0d0ecdde95`. Earlier input tables describe specific reference builders. Current builds require 271 and 370 groups respectively, including 2 or 10 [SOC groups](full-detection.md). Both independently reconstructed images match the release bytes. The parent compares the complete rebuilt application and verifies the final polling appendix separately. Hardware testing remains outstanding.
+
 
 Compatibility is established from understood function structure, call edges, ROM relationships and exact RAM/MMIO contracts, with actual OEM execution probes. Signatures were developed against seven originals and three examined hard-stop variants. They are not a version/hash-to-patch-address table. Relocations can work if the contracts match; unknown functions, RAM layouts, tables or startup forms are refused. An unknown image is never automatically admitted as trusted.
 
@@ -73,11 +76,11 @@ are independent of those additional inputs.
 "$SEPLOS_PYTHON" -I "$SEPLOS_PATCHER/run_tests.py" \
   --report /private/tmp/seplos-patcher-tests-new.json
 "$SEPLOS_PYTHON" -I "$SEPLOS_PATCHER/verify_corpus.py" \
-  --firmware-root "$SEPLOS_PROJECT" --ext-version 1.5.6 \
-  --out /private/tmp/seplos-corpus156-new
+  --firmware-root "$SEPLOS_PROJECT" --ext-version 1.5.7 \
+  --out /private/tmp/seplos-corpus157-new
 "$SEPLOS_PYTHON" -I "$SEPLOS_PATCHER/verify_corpus.py" \
-  --firmware-root "$SEPLOS_PROJECT" --ext-version 1.6.7 \
-  --out /private/tmp/seplos-corpus167-new
+  --firmware-root "$SEPLOS_PROJECT" --ext-version 1.6.8 \
+  --out /private/tmp/seplos-corpus168-new
 ```
 
 The SHA-256/size registry in [corpus.json](../../firmware/patcher/corpus.json) names seven OEM inputs included under `vendor/firmware` and nine historical regression images that are not distributed. Building any supported profile and running its mandatory tests uses the selected OEM input; it does not require the historical corpus. The complete corpus commands above require all 16 registry inputs and cannot run from the public checkout alone. The registry excludes newly generated outputs and rejects missing or changed inputs. The two immutable [test metadata fixtures](../../firmware/patcher/tests/fixtures/README.md) remove the test suite's dependency on historical build reports. For each selected profile, the 16-input/32-run matrix exercises preserved and enabled hard-stop settings; intentional refusals are expected outcomes. Confirm exact accepted options with `--help` for the installed revision.
@@ -127,7 +130,7 @@ To rebuild those profiles through the real worker, including mandatory native te
   --out /private/tmp/seplos-current-rebuilds-new
 ```
 
-Both require the pinned OEM source and actual release images. Prebuilt custom images are not distributed; provide the matching generated images in a directory selected with `--images DIR`. `--metadata-dir DIR` explicitly selects another reviewed metadata set, including the 1.5.4/1.6.4 references. A metadata field referring to a build report is never followed. Current EXT05 is 21 bytes with appended capability mask 000F for Light and 001F for Full 1.6.7; [remote diagnostics](remote-diagnostics.md) defines its offsets and read contracts. The [capability matrix](uart-write-capabilities.md) lists EHEX hashes and each release JSON also supplies the application hash. The embedded EXT template reserves two OEM-family bytes for runtime; verification checks the template and reconstructs those bytes from pinned OEM facts. Outputs refuse existing directories.
+Both require the pinned OEM source and actual release images. Prebuilt custom images are not distributed; provide the matching generated images in a directory selected with `--images DIR`. `--metadata-dir DIR` explicitly selects another reviewed metadata set, including the 1.5.4/1.6.4 references. A metadata field referring to a build report is never followed. Current EXT05 is 21 bytes with appended capability mask 002F for Light 1.5.7 and 007F for Full 1.6.8; [remote diagnostics](remote-diagnostics.md) defines its offsets and read contracts. The [capability matrix](uart-write-capabilities.md) lists EHEX hashes and each release JSON also supplies the application hash. The embedded EXT template reserves two OEM-family bytes for runtime; verification checks the template and reconstructs those bytes from pinned OEM facts. Outputs refuse existing directories.
 
 The historical builders, tests and laboratory dependencies are not included in the public checkout. Use the [historical runner](../../tools/run_historical_tests.py) with `--list` or an explicit `--suite`; it checks the source inventory before running version-bound tests. This workspace is separate from the current fixture/test dependency boundary. Keep the fixture registry and complete source inventory with retained validation reports: a top-level entry-point fingerprint alone does not inventory nested fixture files.
 

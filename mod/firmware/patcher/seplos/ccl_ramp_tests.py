@@ -126,7 +126,7 @@ def validate_ccl_ramp(original,patched,facts,build):
    assert step(reboot(m))==(10 if cut==4 else 1)
  def capability():
   m=board();info=query(m,b'\3')[1]
-  assert info[7:10]==bytes([1,6,7]) and info[19:]==b'\0\x1f'
+  assert info[7:10]==bytes(map(int,build['patch_version'].split('.'))) and info[19:]==build['remote_capabilities'].to_bytes(2,'big')
   assert query(m,b'\7')==response(1)
  for name,fn in zip(REQUIRED,(arithmetic,overrides,wire,strict,mirrors,preservation,failures,powercuts,capability)):
   try:fn()

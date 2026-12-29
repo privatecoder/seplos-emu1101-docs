@@ -2,7 +2,7 @@
 
 > **Port notation:** **UART0 = RS485-1/RS485-2 (shared pack bus)**; **UART1 = RS485 pair in the CAN socket**; **UART2 = local display/Bluetooth port**. UART1 carries RS485 traffic; the actual CAN interface uses separate pins in the same socket.
 
-No vendor changelog is included in the seven retained OEM packages. This changelog was reconstructed by disassembling and comparing the images in `../../vendor/firmware/`. Shifted addresses, literal pools and compiler reorderings have been filtered out; only **functional** changes are listed.
+This unofficial comparison covers nine [OEM application identities](original-images.md). The seven 16.04/16.06 entries form one comparison series. The two 16.07 variants are compared separately against 16.06.13. Dates are filename codes. They do not authenticate compilation dates or release order.
 
 Confidence: **confirmed** = code difference is unambiguous · **probable** = effect inferred from the code · **assumption** = interpretation.
 
@@ -10,7 +10,7 @@ Details: [CAN protocols](../protocols/can.md) · [Modbus RTU](../protocols/modbu
 
 ## Overview
 
-| Version | Build | Image | Summary |
+| Version | Date code | Image | Summary |
 |---|---|---|---|
 | 16.04.06 `_9600` | 2022-09-24 | 48,096 B | Baseline: ASCII/intra-pack protocol, binary protocol, Pylontech RS485, Modbus (6 blocks), CAN 1–6 |
 | 16.06.03 | 2023-04-12 | 47,980 B | new line 16.06; Modbus `0x9000` and FC04 `0x3100` (EPEver style); CCL immediately 0 when charging is blocked |
@@ -19,11 +19,41 @@ Details: [CAN protocols](../protocols/can.md) · [Modbus RTU](../protocols/modbu
 | 16.06.11 | 2024-07-13 | 52,452 B | **CAN MUST** (100 kbit/s); new charge logic (Charge Enable = CCL ≠ 0, heater current, derating on overvoltage); many new Modbus blocks |
 | 16.06.12 | 2024-12-09 | 52,472 B | Bugfix temperature hysteresis; heating request independent of charge state; **CCL "active" mode also for multi-pack**; Pylontech ADR 0x02 |
 | 16.06.13 | 2025-06-07 | 53,092 B | Modbus `0x3100` current fix + power; `0x9000` 26 registers; `0x001F` new; ASCII/binary tunnel 0xAA/0xAB |
+| 16.07.02 `_PCBBLT` | 2023-03-28 | 50,012 B | UART3 companion service, two compensation points, different multi-pack CCL |
+| 16.07.03 `_AS45` | 2024-09-06 | 54,884 B | UART3, additional fixed cell-5 correction using staged P82, changed capacity learning |
 
 **General:**
-- The image only contains the version identifier `0x10 0x06` (16.06), for 04.06 `0x10 0x04`. The firmware itself does not know the patch number. *(confirmed)*
-- Header, MCU (SWM181), hardware identifier (HW16) and peripheral usage are the same in all versions. *(confirmed)*
+- Version fields identify `10 04`, `10 06` or `10 07`. Neither 16.07 patch number can be inferred from that two-byte field. Use the complete application hash.
+- The SWM181 and HW16 header identifiers are common. Peripheral usage varies by image.
 - The only official statement about changes is in the update guide in the 06.11 ZIP: "16.6" fixes communication problems (BatteryMonitor does not connect / with two packs only one is online at the inverter). This refers to the 16.06 line compared to 16.04.
+
+---
+
+## 16.07 compared with 16.06.13
+
+The filenames identify two variants with earlier date codes than the 16.06.13 reference. Both report `10 07`. Treat each as a separate target. The shared header does not establish board compatibility. See [the comparison and replay evidence](oem-16-07.md) and [impact on EMU1101-EXT](oem-16-07.md#impact-on-emu1101-ext).
+
+### 16.07.02 PCBBLT
+
+- **Two connector corrections** at P83/P84 and P85/P86. The extra call for cell 5 appears only in the AS45 image below.
+- **Bank charge-current limit (CCL).** With more than one eligible pack the calculator halves the base per pack even with Group7.bit7 set. With a 120 A P50 warning, three online eligible packs settle at 180 A, compared with 330 A on AS45 and 16.06.13. One eligible pack gives 110 A on all three.
+- **SOC.** The voltage-correction validity gate requires a minimum cell voltage of 3,000 mV versus 2,000 mV on AS45 and 16.06.13. The one-shot undervoltage correction additionally tests discharge status.
+- **Communications.** UART1 has the smaller FC03 Modbus dispatcher, without the FC04 path or the Pylontech system command `60` found in the other two images. UART2 acknowledges a successful binary `64` with `63`.
+
+### 16.07.03 AS45
+
+- **Third connector correction at a fixed cell.** Cell 5 uses the incoming P82 byte. P83/P84 and P85/P86 still select two positions and resistances. The block still has 87 numeric parameters. Selecting cell 5 again applies both corrections.
+- **Readback can disagree with the applied correction.** The extra call reads the staging buffer. After a simulated cold initialization and parameter reload, UART2 `47` returned P82 = 2 while the extra correction was zero. A write rejected after staging can also change the effective coefficient. See [cell 5 replay](oem-16-07.md#cell-5-and-the-parameter-buffer).
+- **Capacity and SOC.** The learning path caps the result at 650.00 Ah and reconstructs the full charge count from that result. The ordinary discharge integration step uses different low-SOC thresholds. P79 still affects standby accounting and protection.
+- **Communications.** UART2 binary `64` returns `64`. UART1 supports Pylontech `60`. FC04 `3100` uses 40 registers with three current copies and FC03 `9000` uses 21. The 16.06.13 current clamp, power pair, longer blocks and FC03 `001F` × 9 are absent from this path.
+
+### Shared 16.07 behavior
+
+- **Additional UART3.** A fourth MCU serial peripheral runs at 9,600 baud with its own binary command dispatcher, including local parameter read/write. Group7.bit4 enables the service and AT-based companion naming. On AS45 it also selects spontaneous UART2 formatting. External routing and any Bluetooth connection remain unverified. Neither UART2 dispatcher includes the 16.06.13 `AA/AB` tunnel.
+- **CAN.** The reviewed selectors omit the 16.06.13 MUST branch. In protocol 1, `35C` charge enable uses a voltage-related flag independently of the numeric `351` CCL. Neither CCL routine includes the reference heater minimum or its final voltage-flag override.
+- **Temperature.** Both charge and discharge decisions read the direction-masked Event3 byte. The 16.06.13 decisions use a separate temperature state.
+- **Calibration.** The cell-spread prerequisite tightens from below 20 mV to below 10 mV. This check belongs to calibration.
+- **Full detection.** Both retain the 3,450–3,500 mV threshold clamp, the strict SOC below 99.0% gate on the timed full branch, and the soft recharge-wait mask.
 
 ---
 
@@ -182,7 +212,7 @@ Details: [CAN protocols](../protocols/can.md) · [Modbus RTU](../protocols/modbu
 
 ---
 
-## What has never changed (since 04.06)
+## Shared interfaces in the 16.04 and 16.06 series
 
 - Intra-pack protocol 0x5A (32 bytes), telemetry 0x42, alarms 0x44, parameter block 0x47/0xA1
 - Calibration 0xA0, history 0x4B, RTC 0x4D/0x4E, set capacity 0x49

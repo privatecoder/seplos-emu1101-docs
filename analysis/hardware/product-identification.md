@@ -17,11 +17,10 @@ a claim about the firmware currently installed on every pack.
 
 ## Product number and option code
 
-A complete product number such as `48150-1101-10E` includes the nominal voltage
-class and current rating: `48` is the 48 V class and `150` is the 150 A product
-configuration. The current token is amperes, not battery capacity in ampere-hours.
-Other ratings in the family do not change this field's meaning or make a
-particular board's current rating interchangeable.
+The [48150 and 48200 specifications](hardware-specifications.md#current-ratings-and-example-settings)
+identify `48150-1101-10E` and `48200-1101-10E` as 48 V products rated at
+150 A and 200 A respectively. Rated battery capacity in Ah is a separate
+configurable parameter.
 
 The manufacturer explicitly splits the related EMU1101 product number
 `24200-1101-10E-EJ01-08S` into fields in its
@@ -82,7 +81,7 @@ other release-specific evidence. The two stored version bytes alone do not
 identify the patch release. [Container and version evidence](../firmware/firmware-analysis.md),
 [original image hashes](../firmware/original-images.md).
 
-EMU1101-EXT Light 1.5.6 and EMU1101-EXT Full 1.6.7 are separate modification-release numbers. They are
+EMU1101-EXT Light 1.5.7 and EMU1101-EXT Full 1.6.8 are separate modification-release numbers. They are
 based on OEM 16.06.13 and do not rename the physical hardware.
 
 ## Seplos generation, document and software versions
@@ -91,8 +90,8 @@ Seplos uses **BMS 2.0** as a product-generation name when distinguishing it from
 BMS 3.0. [Manufacturer terminology](https://www.seplos.com/seplos-48v-100a-lithium-battery-bms-3.0-c.html).
 That commercial name is a separate namespace from the OEM board version.
 
-The 48150 specification's revision table lists document **V2.0**, dated
-2022-07-25, with a note about V16 functions. This is the revision of that PDF;
+The 48150 and 48200 specifications both list document **V2.0**, dated
+2022-07-25, with a note about V16 functions. This is the revision of each PDF and
 it does not independently establish the Seplos generation or firmware version.
 The catalogue's metadata date is likewise not a hardware or firmware release.
 
@@ -102,7 +101,7 @@ the board revision or replace a firmware compatibility check.
 
 ## Evidence scope
 
-The 48150 specification is the board-level manual reference. Original vendor
+The 48150 specification applies to the 150 A board and the 48200 to the 200 A board. Original vendor
 files, product stickers, silkscreen labels and firmware headers retain their
 literal names. Product identification by itself does not prove firmware
 compatibility: validate the exact board, image and supported configuration.

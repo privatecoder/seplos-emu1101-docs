@@ -42,7 +42,7 @@ def validate_diagnostics(original,patched,facts,report):
    assert f[role] not in m.executed,role
  def hooks():
   expected={**facts['hooks'],**facts['marker_uart0']['hooks']}
-  atomic=report['patch_version'] in ('1.5.5','1.5.6');polling=report['patch_version']=='1.5.6'
+  atomic=report['patch_version'] in ('1.5.5','1.5.6','1.5.7');polling=report['patch_version'] in ('1.5.6','1.5.7')
   if atomic:expected.update(facts['scheduler_atomic']['hooks'])
   if polling:expected.update(facts['polling']['hooks'])
   equal(report['hooks'],expected);equal(len(expected),5+int(atomic)+2*int(polling));equal(report['ram_bytes'],0)

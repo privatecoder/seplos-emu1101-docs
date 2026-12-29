@@ -10,6 +10,9 @@ from corpus import PROJECT_ROOT, corpus_groups
 
 def expected_outcome(group,name,version):
  """Explicit expectations for the pinned corpus; never enroll source contracts."""
+ if version in ('1.5.7','1.6.8'):
+  pinned=group=='Original Firmware' and name=='CAN1101[V16.06.13_PN01_250607].ehex'
+  return ('passed' if pinned else 'refused'),None
  already=group not in ('Original Firmware','Hard-Stop')
  small='16.04.06' in name
  old_gate=version.startswith('1.6') and any(v in name for v in ('16.06.03','16.06.04','16.06.05'))

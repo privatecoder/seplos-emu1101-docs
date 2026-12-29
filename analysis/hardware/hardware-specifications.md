@@ -2,7 +2,7 @@
 
 > **Port notation:** **UART0 = RS485-1/RS485-2 (shared pack bus)**; **UART1 = RS485 pair in the CAN socket**; **UART2 = local display/Bluetooth port**. UART1 carries RS485 traffic; the actual CAN interface uses separate pins in the same socket.
 
-The Seplos 48150 specification is the board-level manual reference for the examined BMS, including wiring and accessories. Its 150 A ratings apply to that documented product configuration. Manufacturer specifications are not measurements or proof that every EMU1101 board has the same rating or optional components.
+The Seplos 48150 and 48200 manuals describe the 150 A and 200 A configurations of the 1101-10E. Use the rating on the fitted hardware when choosing the applicable manual. The 48150 remains the reference for the examined 150 A board.
 
 ## Sources and page numbers
 
@@ -10,10 +10,21 @@ The Seplos 48150 specification is the board-level manual reference for the exami
   2022-07-25; cover marked 48V150A; PDF metadata date 2022-10-20. SHA256:
   `410da133d8b23d7d93057d1f3ee972c53e331b3ad56bd4c905024f5eb73fe116`.
 
-All page references below are actual PDF pages, starting at 1. H150 predates
-OEM .13. Its V2.0 revision-table entry identifies the document revision; the
-revision note names the V16 functions. Text, metadata, page mapping and selected
-rendered pages are retained in the ignored hardware evidence collection.
+- **H200:** [Seplos BMS 48200-1101-10E (EN).pdf](<../../vendor/docs/specs/Seplos%20BMS%2048200-1101-10E%20%28EN%29.pdf>), 35 PDF pages. The cover identifies the 48 V, 200 A version. SHA-256
+  `e870bd746b1e186aa4ff47ea431fb1ade0f21a1ffbeb07816529b7b8a9ae1d85`.
+
+Page numbers count PDF pages from 1. Both revision tables identify document V2.0 dated 2022-07-25 and mention V16 functions. Both documents predate OEM 16.06.13.
+
+## Current ratings and example settings
+
+| Manufacturer entry | PDF page | H150 | H200 |
+|---|---:|---:|---:|
+| Continuous charge and discharge, typical | 11 | 150 A | 200 A |
+| Continuous charge and discharge, maximum | 11 | 160 A | 210 A |
+| Charge overcurrent alarm, configurable | 15 | 150 A | 200 A |
+| Rated capacity example, configurable | 17 | 150 Ah | 200 Ah |
+
+The limiter examples on p.9 and overcurrent settings on pp.15–16 also vary. The two manuals use the same CAN/RM485 socket pinout on p.27. Configuring a different alarm or capacity does not change the hardware rating.
 
 ## Additional specifications and accessory evidence
 
@@ -37,9 +48,9 @@ rendered pages are retained in the ignored hardware evidence collection.
 
 ### Socket pinout
 
-H150 p.27: **1/8 RS485-B,2/7 RS485-A,4 CAN-H,5 CAN-L,3/6 GND**.
-RM4859600 baud; CAN500 kbit/s in this manual. The firmware's MUST100 kbit/s
-exception is not described here.
+H150 and H200 p.27 assign **1/8 to RS485-B, 2/7 to RS485-A, 4 to CAN-H,
+5 to CAN-L and 3/6 to ground**. Both specify RM485 at 9,600 baud and CAN at
+500 kbit/s. The firmware's MUST mode uses 100 kbit/s.
 
 H150 p.28 labels UART0 pins 4/5 internal communication. Pinout evidence does
 not expand OEM command permissions.

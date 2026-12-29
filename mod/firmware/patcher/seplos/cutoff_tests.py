@@ -131,7 +131,7 @@ def validate_cutoff(original,patched,facts,report):
   if report['hard_stop'].get('changed'):allowed.add(report['hard_stop']['offset'])
   assert all(a in allowed or x==y for a,(x,y) in enumerate(zip(original.app,patched.app)))
   equal(original.sp,patched.sp);equal(d['ram'],original.sp)
-  equal(int.from_bytes(patched.app[d['zero_size_offset']:d['zero_size_offset']+4],'little'),d['zero_size_old']+4)
+  equal(int.from_bytes(patched.app[d['zero_size_offset']:d['zero_size_offset']+4],'little'),d['zero_size_old']+report['ram_bytes'])
   m=board();rtn,data=ascii_payload(m.transact(ascii_frame(1,0x64,b'\3'),True),1)
   equal((rtn,len(data),data[7:9],data[18]),(0,report['info_bytes'],b'\1\6',report['image_flags']))
   # Real OEM zero helper initializes the added cache bytes without moving SP.

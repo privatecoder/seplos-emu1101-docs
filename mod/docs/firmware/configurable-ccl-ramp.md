@@ -26,7 +26,7 @@ Validate integer 1–20 in the UI and backend, without rounding or coercing inva
 
 ## Discovery and protocol
 
-EXT05 remains 21 bytes. Capability bit 4 (`0010`) identifies this feature; the current Full capability mask is `001F`, while Light remains `000F`. Existing image flags and the original 87 numeric parameters/function-switch bytes remain unchanged.
+EXT05 remains 21 bytes. Capability bit 4 (`0010`) identifies this feature; the current masks are `007F` for Full and `002F` for Light. Existing image flags and the original 87 numeric parameters/function-switch bytes remain unchanged.
 
 | Operation | Addressed ASCII command | Request INFO |
 |---|---|---|
@@ -58,9 +58,9 @@ For an actual set, the client first reads 64/03 and requires capability 0010. Op
 
 ## Persistence and failure handling
 
-The separate field occupies bytes 173–175 of the existing 176-byte Full parameter record: `E7`, value, one's complement of value. Native payload bytes 0–170 and checksum 171–172 retain their exact format; the trailer has its own marker/range/complement validation. It is not part of the OEM checksum and is not a cryptographic integrity mechanism. No existing parameter or switch bit is repurposed. The fourth byte of the already reserved Full RAM cache stores the active value; no additional persistent RAM is allocated.
+The separate field occupies bytes 173–175 of the first 176 bytes of the Full parameter record. The three fields are `E7`, value, one's complement of value. Native payload bytes 0–170 and checksum 171–172 retain their exact format; the trailer has its own marker/range/complement validation. It is not part of the OEM checksum and is not a cryptographic integrity mechanism. No existing parameter or switch bit is repurposed. The fourth byte of the already reserved Full RAM cache stores the active value; no additional persistent RAM is allocated.
 
-At boot both native-valid mirrors must contain identical valid trailers. Missing, invalid or disagreeing trailers select 1 without repair writes. This includes upgrade from older images. Normal parameter saves and persistent Off/On saves retain the active setting and write/verify the entire 176-byte record. Existing 64/04 diagnostics compare only the native 173-byte portion: “identical” there does not establish trailer agreement. Read 64/07 for the effective value.
+At boot both native-valid mirrors must contain identical valid trailers. Missing, invalid or disagreeing trailers select 1 without repair writes. This includes upgrade from older images. Normal parameter saves and persistent Off/On saves retain the active setting and write/verify the entire record (176 bytes in Full 1.6.7 and 184 bytes with the [SOC trailer](full-detection.md) from Full 1.6.8). Existing 64/04 diagnostics compare only the native 173-byte portion: “identical” there does not establish trailer agreement. Read 64/07 for the effective value.
 
 If a set fails, the prior active value is restored and no success is reported. The flash transaction is not atomic across both mirrors: interrupted or failed writes can leave partial records. At reboot mismatching/invalid extensions select 1; a cut after both complete writes can retain the new value even without an ACK. Existing Full lock reconciliation remains independent. A later successful parameter save persists the then-active value.
 

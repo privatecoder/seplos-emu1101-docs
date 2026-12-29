@@ -1,7 +1,7 @@
 from pathlib import Path
 import sys,unittest
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
-from corpus import ORIGINALS, LEGACY, legacy_files, historical_input, fixture
+from corpus import ORIGINALS, legacy_files, original_files
 from seplos.image import Image
 from seplos.analysis import discover
 from seplos.thumb import Code,encode_bl
@@ -10,7 +10,7 @@ class Guards(unittest.TestCase):
  def test_guard_implemented(self):self.assertTrue((ROOT/'seplos'/'guards.py').exists(),'semantic compatibility guards missing')
  def test_all_originals_and_patch_rejection(self):
   from seplos.guards import guard
-  for path in sorted((ORIGINALS).glob('*.ehex')):
+  for path in original_files():
    im=Image.read(path);facts=discover(im);guard(im,facts)
    self.assertTrue(facts['guard_evidence'])
   for path in legacy_files():

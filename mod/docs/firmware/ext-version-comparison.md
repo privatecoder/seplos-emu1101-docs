@@ -4,15 +4,17 @@
 
 Custom firmware for Seplos BMS 2.0 (EMU1101, hardware V16).
 
+The builds below use OEM 16.06.13. See [16.07.02 and 16.07.03 compared with EXT](../../../analysis/firmware/oem-16-07.md#impact-on-emu1101-ext) for the scheduler reproduction, protocol differences and storage constraints.
+
 Function availability starts at **Light 1.5.3+** and **Full 1.6.3+**. Both
 branches use Group0.bit3=1 to permit UART1 power/RTC and 0 to deny it.
 Differences within the versioned releases add remote reads in `.4` and atomic
 scheduler cleanup in `.5`, early master polling in `.6`, and configurable downward CCL in Full `.7`; the Full baseline already includes persistent lock,
-verified reset checkpointing and configurable hard stop.
+verified reset checkpointing and configurable hard stop. Light 1.5.7 and Full 1.6.8 add live SOC observation. Full 1.6.8 also adds the per-pack policy.
 
-The patcher builds Light 1.5.4/1.5.5/1.5.6 and Full 1.6.4/1.6.5/1.6.6/1.6.7. The
+The patcher builds Light 1.5.4/1.5.5/1.5.6/1.5.7 and Full 1.6.4/1.6.5/1.6.6/1.6.7/1.6.8. The
 [input manifest](ext-version-comparison-inputs.json) and
-[release metadata](../../firmware/releases/README.md) bind those seven exact
+[release metadata](../../firmware/releases/README.md) bind those nine exact
 EXT05 images. Tables compare the versioned contracts, using the published soft
 static/inherited hard-stop defaults. “Own” means the local address 0–21,
 including slaves; ordinary DIP addresses are 0–15. “Master” means address 0.
@@ -24,51 +26,55 @@ not imply equal meanings.
 
 ## Full: available from 1.6.3
 
-| Same feature/request/state | Full 1.6.3 | Full 1.6.4 | Full 1.6.5 | Full 1.6.6 | Full 1.6.7 |
-|---|---|---|---|---|---|
+| Same feature/request/state | Full 1.6.3 | Full 1.6.4 | Full 1.6.5 | Full 1.6.6 | Full 1.6.7 | Full 1.6.8 |
+|---|---|---|---|---|---| --- |
+| UART1 power/RTC permission, Group0.bit3 | 1 allows, 0 denies | Same | Same | Same | Same | Same |
+| Extended off, bit4; lock status, bit5 | 1 enables; 0 means locked | Same | Same | Same | Same | Same |
+| Targeted off can persist an individual lock | Yes | Same | Same | Same | Same | Same |
+| Group0.bits6/7 select hard stop | Yes | Same | Same | Same | Same | Same |
+| UART0 identity/status/clear, own address | Supported | Same | Same | Same | Same | Same |
+| UART1 status/start/clear | Master only | Same | Same | Same | Same | Same |
+| Both ports `64/04`, own address | 10 bytes, lock/cache fields | Same | Same | Same | Same | Same |
+| Targeted `45/06` saves and verifies SOC before reset | Yes | Same | Same | Same | Same | Same |
+| `64/03` identity layout | 19-byte layout | **EXT05 / 21 bytes** | Same layout | Same | Same | Same |
+| Both ports `64/05`, own address | Absent | **Calibration pages** | Same | Same | Same | Same |
+| Both ports `64/06`, own address | Absent | **68-byte SOC/energy read** | Same | Same | Same | Same |
+| UART1 `4B`, own address | RTN04 | **History read** | Same | Same | Same | Same |
+| Capability mask in `64/03` | Not present | **`000F`** | Same | Same | **`001F`** | **007F** |
+| Reproduced scheduler wake-enable loss prevented | No | No | **Yes** | Same | Same | Same |
+| Validated early poll completion | No | No | No | **Yes** | Same | Same |
+| Downward CCL step, A per online pack/update | 1 | 1 | 1 | 1 | **1–20, default 1** | Same |
+| Separate EXT read/set, `64/07` / `64/08` | Absent | Absent | Absent | Absent | **Present; effective on master** | Same |
+| Live SOC snapshot, 64/09 | Absent | Absent | Absent | Absent | Absent | **32 bytes** |
+| Per-pack policy, 64/0A–0B | Absent | Absent | Absent | Absent | Absent | **OEM / Monitor / Active** |
+
+## Light: available from 1.5.3
+
+| Same feature/request/state | Light 1.5.3 | Light 1.5.4 | Light 1.5.5 | Light 1.5.6 | Light 1.5.7 |
+|---|---|---|---|---| --- |
 | UART1 power/RTC permission, Group0.bit3 | 1 allows, 0 denies | Same | Same | Same | Same |
-| Extended off, bit4; lock status, bit5 | 1 enables; 0 means locked | Same | Same | Same | Same |
-| Targeted off can persist an individual lock | Yes | Same | Same | Same | Same |
-| Group0.bits6/7 select hard stop | Yes | Same | Same | Same | Same |
+| Bits4/5 provide extended off / persistent lock | No; reserved | Same | Same | Same | Same |
+| Bits6/7 configure hard stop | No; static image choice | Same | Same | Same | Same |
+| Targeted off | OEM soft off | Same | Same | Same | Same |
+| Targeted reset checkpoint | None | Same | Same | Same | Same |
 | UART0 identity/status/clear, own address | Supported | Same | Same | Same | Same |
 | UART1 status/start/clear | Master only | Same | Same | Same | Same |
-| Both ports `64/04`, own address | 10 bytes, lock/cache fields | Same | Same | Same | Same |
-| Targeted `45/06` saves and verifies SOC before reset | Yes | Same | Same | Same | Same |
+| Both ports `64/04`, own address | 10 bytes | Same | Same | Same | Same |
+| Diagnostic lock/cache bytes 7–9 | `FF FF 00`: unavailable | Same | Same | Same | Same |
 | `64/03` identity layout | 19-byte layout | **EXT05 / 21 bytes** | Same layout | Same | Same |
 | Both ports `64/05`, own address | Absent | **Calibration pages** | Same | Same | Same |
 | Both ports `64/06`, own address | Absent | **68-byte SOC/energy read** | Same | Same | Same |
 | UART1 `4B`, own address | RTN04 | **History read** | Same | Same | Same |
-| Capability mask in `64/03` | Not present | **`000F`** | Same | Same | **`001F`** |
+| Read-capability mask | Not present | **`000F`** | Same | Same | **002F** |
 | Reproduced scheduler wake-enable loss prevented | No | No | **Yes** | Same | Same |
 | Validated early poll completion | No | No | No | **Yes** | Same |
-| Downward CCL step, A per online pack/update | 1 | 1 | 1 | 1 | **1–20, default 1** |
-| Separate EXT read/set, `64/07` / `64/08` | Absent | Absent | Absent | Absent | **Present; effective on master** |
-
-## Light: available from 1.5.3
-
-| Same feature/request/state | Light 1.5.3 | Light 1.5.4 | Light 1.5.5 | Light 1.5.6 |
-|---|---|---|---|---|
-| UART1 power/RTC permission, Group0.bit3 | 1 allows, 0 denies | Same | Same | Same |
-| Bits4/5 provide extended off / persistent lock | No; reserved | Same | Same | Same |
-| Bits6/7 configure hard stop | No; static image choice | Same | Same | Same |
-| Targeted off | OEM soft off | Same | Same | Same |
-| Targeted reset checkpoint | None | Same | Same | Same |
-| UART0 identity/status/clear, own address | Supported | Same | Same | Same |
-| UART1 status/start/clear | Master only | Same | Same | Same |
-| Both ports `64/04`, own address | 10 bytes | Same | Same | Same |
-| Diagnostic lock/cache bytes 7–9 | `FF FF 00`: unavailable | Same | Same | Same |
-| `64/03` identity layout | 19-byte layout | **EXT05 / 21 bytes** | Same layout | Same |
-| Both ports `64/05`, own address | Absent | **Calibration pages** | Same | Same |
-| Both ports `64/06`, own address | Absent | **68-byte SOC/energy read** | Same | Same |
-| UART1 `4B`, own address | RTN04 | **History read** | Same | Same |
-| Read-capability mask | Not present | **`000F`** | Same | Same |
-| Reproduced scheduler wake-enable loss prevented | No | No | **Yes** | Same |
-| Validated early poll completion | No | No | No | **Yes** |
-| Downward / upward CCL step, A per online pack/update | 1 / 1 | Same | Same | Same |
-| Separate EXT CCL configuration | Absent | Absent | Absent | Absent |
+| Downward / upward CCL step, A per online pack/update | 1 / 1 | Same | Same | Same | Same |
+| Separate EXT CCL configuration | Absent | Absent | Absent | Absent | Same |
+| Live SOC snapshot, 64/09 | Absent | Absent | Absent | Absent | **32 bytes** |
+| Per-pack policy, 64/0A–0B | Absent | Absent | Absent | Absent | Absent |
 
 The `.3` identity layouts identify the release baselines in this comparison.
-The seven buildable profiles use EXT05; current clients accept only that layout.
+The nine buildable profiles use EXT05; current clients accept only that layout.
 Light diagnostic bytes `FF FF 00` mean unavailable lock/cache capability,
 not confirmed unlocked. A Light `64/06` read does not imply a reset checkpoint.
 
@@ -146,7 +152,7 @@ token and Group7.bit5=0. Clearing the marker needs no write/start/power permissi
 EXT05 has 21 decoded INFO bytes, LENGTH `402A`, and 60 total ASCII frame bytes.
 Version bytes are at 7–9, build ID at 10–17, image flags at 18 and the big-endian
 capability mask at 19–20. Mask `000F` denotes UART1 history, calibration
-pages, persisted SOC contents and full-width energy. Full 1.6.7 adds `0010` for CCL configuration, giving `001F`.
+pages, persisted SOC contents and full-width energy. Full 1.6.7 adds `0010` for CCL configuration, giving `001F`. Light 1.5.7 adds `0020` to the common reads. Full 1.6.8 adds both `0020` and `0040` to Full 1.6.7. [SOC comparison and operating examples](full-detection.md).
 
 All versioned profiles preserve OEM `42` energy encoding: below raw 65000 the
 value is emitted normally; at 65000 or above the u16 field emits fallback 6500.
@@ -168,7 +174,7 @@ defines the code path and native counterexample.
 
 ## Evidence and limits
 
-The input manifest binds the seven buildable EXT images. Their mandatory native
+The input manifest binds the nine buildable EXT images. Their mandatory native
 tests verify identity, permissions, remote reads, reset paths and scheduler
 behavior. Exact `.3` baseline identities and source-bound directed comparisons
 remain in local evidence. [Release history](../../firmware/CHANGELOG.md)
@@ -194,10 +200,12 @@ introduced. See [early polling](early-polling.md) and [release metadata](../../f
 
 Full 1.6.7 retains the Full 1.6.6 polling and safety behavior. A separate stored value selects 1–20 A downward per online pack per update; upward remains 1 A. Default 1 reproduces the ordinary prior ramp. The same OEM flags and parameters therefore retain their meaning, but an explicitly changed new setting alters the rate of ordinary CCL reduction. Native target saturation and immediate overrides remain unchanged.
 
-New addressed services are 64/07 read and 64/08 set, with UART1 writes gated by Group0.bit0. EXT05 remains 21 bytes and gains capability 0010 (Full mask 001F). Light remains 000F with the fixed ramp. The field is absent from OEM 47/A1 and XML exports. [Complete contract](configurable-ccl-ramp.md).
+New addressed services are 64/07 read and 64/08 set, with UART1 writes gated by Group0.bit0. EXT05 remains 21 bytes and gains capability 0010 (Full mask 001F). Light 1.5.6 uses 000F with the fixed ramp. Light 1.5.7 retains that ramp with mask 002F. Full 1.6.8 retains configurable descent with mask 007F. The field is absent from OEM 47/A1 and XML exports. [Complete contract](configurable-ccl-ramp.md).
 
 
-## Polling and CCL matrix through Full 1.6.7
+## Polling and CCL matrix through Full 1.6.8
+
+These timings also apply to Light 1.5.7 and Full 1.6.8 for identical inputs. A new recharge wait can change the input records.
 
 These are ordinary-ramp examples with twelve continuously online packs, a fixed 10 A target, initial CCL 1560 A and no direct zero/heating/Full override. The timing model is based on OEM .13; older OEM inputs and unversioned development images are not assigned these seconds estimates without source-specific evidence. `P` is the aggregate-update interval, not the CAN send interval.
 
@@ -206,14 +214,14 @@ These are ordinary-ramp examples with twelve continuously online packs, a fixed 
 | OEM 16.06.13 | 1 | 12 A | 60 / 130 | ≈120 / 260 at nominal P=2 s |
 | Light 1.5.3, 1.5.4, 1.5.5 | 1 | 12 A | 60 / 130 | Same fixed-window model |
 | Full 1.6.3, 1.6.4, 1.6.5 | 1 | 12 A | 60 / 130 | Same when Full override is inactive |
-| Light 1.5.6 / Full 1.6.6 | 1 | 12 A | 60 / 130 | ≈60 / 130 if P=1 s; ≈120 / 260 if P=2 s |
-| Full 1.6.7, default | 1 | 12 A | 60 / 130 | Same as `.6` |
-| Full 1.6.7 | 2 | 24 A | 30 / 65 | ≈30 / 65 if P=1 s; ≈60 / 130 if P=2 s |
-| Full 1.6.7 | 3 | 36 A | 20 / 44 | ≈20 / 44 if P=1 s; ≈40 / 88 if P=2 s |
-| Full 1.6.7 | 5 | 60 A | 12 / 26 | ≈12 / 26 if P=1 s; ≈24 / 52 if P=2 s |
-| Full 1.6.7 | 10 | 120 A | 6 / 13 | ≈6 / 13 if P=1 s; ≈12 / 26 if P=2 s |
-| Full 1.6.7 | 20 | 240 A | 3 / 7 | ≈3 / 7 if P=1 s; ≈6 / 14 if P=2 s |
+| Light 1.5.6–1.5.7 / Full 1.6.6 | 1 | 12 A | 60 / 130 | ≈60 / 130 if P=1 s; ≈120 / 260 if P=2 s |
+| Full 1.6.7–1.6.8, default | 1 | 12 A | 60 / 130 | Same as `.6` |
+| Full 1.6.7–1.6.8 | 2 | 24 A | 30 / 65 | ≈30 / 65 if P=1 s; ≈60 / 130 if P=2 s |
+| Full 1.6.7–1.6.8 | 3 | 36 A | 20 / 44 | ≈20 / 44 if P=1 s; ≈40 / 88 if P=2 s |
+| Full 1.6.7–1.6.8 | 5 | 60 A | 12 / 26 | ≈12 / 26 if P=1 s; ≈24 / 52 if P=2 s |
+| Full 1.6.7–1.6.8 | 10 | 120 A | 6 / 13 | ≈6 / 13 if P=1 s; ≈12 / 26 if P=2 s |
+| Full 1.6.7–1.6.8 | 20 | 240 A | 3 / 7 | ≈3 / 7 if P=1 s; ≈6 / 14 if P=2 s |
 
-The P=1 s case requires the entire poll round to complete before the next slow pass; it is not guaranteed by `.6`/`.7`. These budgets count `K × P`; warning-to-first-update delay and electrical inverter response are not established. Upward steps remain N × 1 A per update in every row. The Full 1.6.7 factor is a **separate persistent EXT setting on the addressed BMS**, effective in the master role, outside the 87-value OEM block and its replication/export workflow.
+The P=1 s case requires the entire poll round to complete before the next slow pass; no early-polling release guarantees it. These budgets count `K × P`; warning-to-first-update delay and electrical inverter response are not established. Upward steps remain N × 1 A per update in every row. The Full 1.6.7 factor is a **separate persistent EXT setting on the addressed BMS**, effective in the master role, outside the 87-value OEM block and its replication/export workflow.
 
 [Timing derivation, more starting values, pack counts and operational effects](early-polling.md#calculated-timing-across-firmware-versions) · [OpenBMS setting workflow](openbms-monitor.md#full-167-ccl-configuration)

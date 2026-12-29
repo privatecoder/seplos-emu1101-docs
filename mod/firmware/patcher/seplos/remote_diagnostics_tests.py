@@ -284,8 +284,8 @@ def validate_remote(original,patched,facts,build):
    equal(len(result[1]),0 if fail else 97);equal(m.history_reads,[(0,94,1)]);equal(query(m)[0],0);no_write(m)
  check('history-IRQ-coexistence',coexist)
  def boundaries():
-  expected=(5 if build['patch_version'].startswith('1.5') else 21)+int(bool(build.get('scheduler_atomic')))+2*int(bool(build.get('polling')))+int(bool(build.get('ccl_ramp')));equal(len(build['hooks']),expected)
-  equal(build['ram_bytes'],0 if build['patch_version'].startswith('1.5') else 4)
+  expected=(5 if build['patch_version'].startswith('1.5') else 21)+int(bool(build.get('scheduler_atomic')))+2*int(bool(build.get('polling')))+int(bool(build.get('ccl_ramp')))+3*int(build['patch_version']=='1.6.8');equal(len(build['hooks']),expected)
+  equal(build['ram_bytes'],0 if build['patch_version'].startswith('1.5') else 36 if build['patch_version']=='1.6.8' else 4)
   allowed={a for site in build['hooks'].values() for a in range(site,site+4)}
   if build.get('scheduler_atomic'):
    a=facts['scheduler_atomic']['branch_site'];allowed.update(range(a,a+2))

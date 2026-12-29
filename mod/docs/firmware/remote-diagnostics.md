@@ -15,10 +15,10 @@ ASCII 64 with INFO 03 returns 21 decoded bytes, LENGTH `402A`, 60 total ASCII fr
 | 0–2 | 3 | ASCII `EXT` |
 | 3 | 1 | Format 05 |
 | 4–6 | 3 | Binary OEM major/minor/revision; revision FF means unknown |
-| 7–9 | 3 | Binary EXT major/minor/patch, for example01 06 07 |
+| 7–9 | 3 | Binary EXT major/minor/patch, for example 01 06 08 |
 | 10–17 | 8 | Concrete-image build ID |
 | 18 | 1 | Existing image flags; default 3A light / FE full |
-| 19–20 | 2 | Capability mask, unsigned big endian; Light 000F; Full 1.6.7+001F |
+| 19–20 | 2 | Capability mask, unsigned big endian; Light 1.5.7 = 002F, Full 1.6.8 = 007F |
 
 | Mask bit | Capability |
 |---|---|
@@ -27,6 +27,8 @@ ASCII 64 with INFO 03 returns 21 decoded bytes, LENGTH `402A`, 60 total ASCII fr
 | 2 / 0004 | Persisted SOC/capacity contents in 64/06 |
 | 3 / 0008 | Full-width live energy in 64/06 |
 | 4 / 0010 | Full 1.6.7+: [configurable CCL decrease](configurable-ccl-ramp.md), 64/07 read and 64/08 write |
+| 5 / 0020 | [Live SOC snapshot](full-detection.md), 64/09 from Light 1.5.7 and Full 1.6.8 |
+| 6 / 0040 | Per-pack SOC policy, 64/0A read and 64/0B write from Full 1.6.8 |
 
 Offer a read only when its explicit capability is present. Version text, a previous 64/04 flag or an ACK does not establish these capabilities. The reference client rejects unknown formats, wrong lengths and unknown capability bits. Image flags remain distinct from runtime permissions and the appended capability mask.
 
@@ -125,6 +127,6 @@ Q and Qmax are reconstructed from stored capacities; they are not independent st
 
 ## Client and validation
 
-The [device tools](../../tools/device/README.md#read-only-remote-diagnostics) list offline commands. `maintenance_client.py` sends only with an explicit serial/TCP transport and performs one exchange per new read. New decoders return JSON-compatible dictionaries; raw stored data remains hexadecimal with separate strict classification and native CRC acceptance.
+The [device tools](../../tools/device/README.md#read-only-remote-diagnostics) list offline commands. `maintenance_client.py` sends only with an explicit serial/TCP transport and checks identity before a new SOC command and performs one exchange for each legacy diagnostic read. New decoders return JSON-compatible dictionaries; raw stored data remains hexadecimal with separate strict classification and native CRC acceptance.
 
-Mandatory native validation covers emitted code, own/foreign addresses, both diagnostic ports, malformed requests, record shapes/CRC, failures, ABI, no repair/write side effects, history cursor rollback and UART1 RX injection at the EEPROM transfer boundary. Deterministic native cases cover enabled timer/protection/CMP handlers and concurrent UART0 reception with deferred parsing; physical multi-pack UART0 polling remains untested; physical timing remains unmeasured. Offline host tests cover explicit capability discovery, endian/signed fields, unsigned energy beyond 65000 and one-request behavior. Current Light 1.5.6/Full 1.6.7 builds additionally test early UART0 polling; the release metadata records exact mandatory native group counts. Atomic scheduler cleanup remains included. Current EXT05 Light 1.5.4/Full 1.6.4 references pass 251/333 groups. [Release metadata](../../firmware/releases/README.md) binds their exact EHEX/application hashes. `hardware_tested` remains false; no current profile was flashed or tested on hardware. See [validation limits](validation-methods-and-limits.md).
+Mandatory native validation covers emitted code, own/foreign addresses, both diagnostic ports, malformed requests, record shapes/CRC, failures, ABI, no repair/write side effects, history cursor rollback and UART1 RX injection at the EEPROM transfer boundary. Deterministic native cases cover enabled timer/protection/CMP handlers and concurrent UART0 reception with deferred parsing; physical multi-pack UART0 polling remains untested; physical timing remains unmeasured. Offline host tests cover explicit capability discovery, endian/signed fields, unsigned energy beyond 65000 and one-request behavior. Current Light 1.5.7/Full 1.6.8 builds additionally test early UART0 polling; the release metadata records exact mandatory native group counts. Atomic scheduler cleanup remains included. Current EXT05 Light 1.5.4/Full 1.6.4 references pass 251/333 groups. [Release metadata](../../firmware/releases/README.md) binds their exact EHEX/application hashes. `hardware_tested` remains false; no current profile was flashed or tested on hardware. See [validation limits](validation-methods-and-limits.md).

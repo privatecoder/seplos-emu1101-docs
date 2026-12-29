@@ -1,6 +1,14 @@
 """Production profile boundary; every profile uses 1=enabled permissions."""
-REFERENCE_VERSIONS = ('1.5.4', '1.6.4', '1.5.5', '1.6.5', '1.6.6')
-CURRENT_VERSIONS = ('1.5.6', '1.6.7')
+REFERENCE_VERSIONS = ('1.5.4', '1.6.4', '1.5.5', '1.6.5', '1.6.6', '1.5.6', '1.6.7')
+SOC_VERSIONS = ('1.5.7', '1.6.8')
+CURRENT_VERSIONS = SOC_VERSIONS
+
+def capabilities(version):
+    return {'1.6.7':31,'1.5.7':47,'1.6.8':127}.get(version,15)
+
+def ram_size(version):
+    return 36 if version=='1.6.8' else 4 if version.startswith('1.6.') else 0
+
 SUPPORTED_VERSIONS = REFERENCE_VERSIONS + CURRENT_VERSIONS
 SUPPORTED_MODES = ('analyze', 'patch')
 

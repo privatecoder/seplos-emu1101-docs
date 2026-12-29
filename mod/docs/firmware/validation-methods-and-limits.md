@@ -6,7 +6,7 @@ The patcher validates firmware offline. It analyzes the original input, builds t
 
 ## Current releases and evidence scope
 
-The current profiles are **EMU1101-EXT Light 1.5.6** and **EMU1101-EXT Full 1.6.7**, based on OEM **16.06.13** for the published releases. The [release metadata](../../firmware/releases/README.md) binds each exact image to its EHEX/application hashes, build ID, flags and test count. Both actual current images passed their mandatory native suites and rebuilt byte-identically. Both profiles have **not been flashed or hardware-tested**; `hardware_tested` remains false.
+The current profiles are **EMU1101-EXT Light 1.5.7** and **EMU1101-EXT Full 1.6.8**, based on OEM **16.06.13** for the published releases. The [release metadata](../../firmware/releases/README.md) binds each exact image to its EHEX/application hashes, build ID, flags and test count. Both actual current images passed their mandatory native suites and rebuilt byte-identically. Both profiles have **not been flashed or hardware-tested**; `hardware_tested` remains false.
 
 The current releases pass the mandatory execution groups recorded in their
 [release metadata](../../firmware/releases/README.md), including early UART0 polling. The full profile includes all 65,536 function-switch/Event6
@@ -108,3 +108,7 @@ The [metadata fixture registry](../../firmware/patcher/tests/fixtures/registry.j
 Historical research probes and reports are not distributed. Their evidence scope depends on exact image hashes, source inventories, dependency bindings and model limits. They do not establish a current-release audit or hardware result. The [historical test runner](../../tools/run_historical_tests.py) lists prerequisites and executes only explicitly selected suites; [analysis tool prerequisites](../../tools/firmware-analysis/README.md) describe retained inputs and fresh-output requirements.
 
 No emulator result establishes the cause of a particular historical communication failure, SOC change or display symptom without matching device evidence. Before actual updates, follow the separate [flash and application-verification procedure](../tools/flashing.md).
+
+## SOC qualification from Light 1.5.7 and Full 1.6.8
+
+The [test cases and observed limits](full-detection.md) distinguish pre-build host models, emitted Thumb, modeled flash interruptions, repeated values and injected master records. The test suite also checks that OEM and Monitor preserve the native outcomes in selected sequences. A snapshot cannot certify fresh ADC data. Physical current redistribution and real protection timing remain open.

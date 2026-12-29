@@ -1,5 +1,6 @@
 """Assemble versioned EMU1101-EXT appendix and guard every OEM hook/startup edit."""
 from pathlib import Path
+from .profiles import SOC_VERSIONS,capabilities,ram_size
 import hashlib
 import re
 import tempfile
@@ -13,8 +14,8 @@ def build(image,facts,base_revision=255,hard_stop=False,*,ext_version):
  require_profile(ext_version)
  positive_flags=True
  is_cutoff=ext_version.startswith('1.6.');service=is_cutoff;configurable=is_cutoff
- atomic=ext_version in ('1.5.5','1.6.5','1.5.6','1.6.6','1.6.7')
- polling=ext_version in ('1.5.6','1.6.6','1.6.7')
+ atomic=ext_version in ('1.5.5','1.6.5','1.5.6','1.6.6','1.6.7',*SOC_VERSIONS)
+ polling=ext_version in ('1.5.6','1.6.6','1.6.7',*SOC_VERSIONS)
  if type(base_revision) is not int or not 0<=base_revision<=255:raise ValueError('invalid base revision')
  if image.sha!=facts['original_app_sha256']:raise ValueError('analysis/input digest mismatch')
  from .hardstop import locate,apply
@@ -72,11 +73,17 @@ def build(image,facts,base_revision=255,hard_stop=False,*,ext_version):
   poll=discover_polling(image,facts)
   constants.update({'POLL_'+k.upper():v for k,v in poll.items() if type(v) is int})
   hooks.update(poll['hooks']);evidence.extend(poll['evidence'])
- if ext_version=='1.6.7':
+ if ext_version in ('1.6.7','1.6.8'):
   from .ccl_ramp import discover_ccl_ramp,source_ccl_ramp
   ramp=discover_ccl_ramp(image,facts)
   constants.update({'CCL_'+k.upper():v for k,v in ramp.items() if type(v) is int})
   hooks.update(ramp['hooks']);evidence.extend(ramp['evidence'])
+ if ext_version in SOC_VERSIONS:
+  from .soc import discover_soc,source_soc
+  soc=discover_soc(image,facts,is_cutoff)
+  if is_cutoff:ramp.update(record_bytes=soc["record_bytes"],prefix_bytes=176)
+  hooks.update(soc['hooks']);evidence.extend(soc['evidence'])
+  constants.update(SOC_FULL=int(is_cutoff),SOC_RAM=soc['ram'])
  if len(set(hooks.values()))!=len(hooks):raise ValueError('duplicate OEM hook site')
  payload=Path(__file__).with_name('payload.s').read_text()
  if is_cutoff:payload=source16(payload)
@@ -86,7 +93,8 @@ def build(image,facts,base_revision=255,hard_stop=False,*,ext_version):
  if configurable:payload=source_configurable(payload)
  payload=source_remote(payload)
  if atomic:payload=source_atomic(payload)
- if ext_version=='1.6.7':payload=source_ccl_ramp(payload)
+ if ext_version in ('1.6.7','1.6.8'):payload=source_ccl_ramp(payload)
+ if ext_version in SOC_VERSIONS:payload=source_soc(payload,is_cutoff)
  if polling:payload=source_polling(payload)
  source='\n'.join(f'.equ {k}, 0x{v:x}' for k,v in sorted(constants.items()))+'\n'+payload
  with tempfile.TemporaryDirectory(prefix='seplos-build-') as d:
@@ -114,7 +122,7 @@ def build(image,facts,base_revision=255,hard_stop=False,*,ext_version):
  if is_cutoff:
   off=cutoff['zero_size_offset']
   if int.from_bytes(out[off:off+4],'little')!=cutoff['zero_size_old']:raise ValueError('startup zero extent changed')
-  out[off:off+4]=(cutoff['zero_size_old']+4).to_bytes(4,'little')
+  out[off:off+4]=(cutoff['zero_size_old']+ram_size(ext_version)).to_bytes(4,'little')
  offset=start+symbols['patch_info_template']+10
  if out[offset:offset+8]!=PLACEHOLDER or out.count(PLACEHOLDER)!=1:raise ValueError('build ID placeholder mismatch')
  build_id=hashlib.sha256(out).digest()[:8]
@@ -128,9 +136,10 @@ def build(image,facts,base_revision=255,hard_stop=False,*,ext_version):
  if type(image).parse(result.render())!=result:raise ValueError('output container failed roundtrip')
  report={'hard_stop':hard_stop_detail,'info_format':5,'info_bytes':21,'addressed_info':True,'power_rtc':True,'image_flags':flags,'patch_version':ext_version,'append_at':start,'appendix_bytes':len(appendix),'app_sha256':result.sha,'build_id':build_id.hex(),'base_revision':base_revision,'base_revision_source':'unknown' if base_revision==255 else 'explicit caller declaration (not code-proven)','entries':{k:start+v for k,v in symbols.items()},'build_id_offset':offset,'disassembly':dis,'resolved_assembly':source}
  report['positive_flags']=positive_flags
- report.update(uart0_marker=True,hooks=hooks,remote_diagnostics=True,remote_capabilities=31 if ext_version=='1.6.7' else 15)
+ report.update(uart0_marker=True,hooks=hooks,remote_diagnostics=True,remote_capabilities=capabilities(ext_version))
+ if ext_version in SOC_VERSIONS:report["soc"]=soc
  if is_cutoff:
-  report.update(cutoff=True,ram_bytes=4)
+  report.update(cutoff=True,ram_bytes=ram_size(ext_version))
   cutoff['entries']={k:v for k,v in report['entries'].items() if k.startswith('hook_cut_')}
  marker['entries']={k:v for k,v in report['entries'].items() if k.startswith('hook_uart0_marker')}
  if service:
@@ -145,10 +154,10 @@ def build(image,facts,base_revision=255,hard_stop=False,*,ext_version):
   report.update(configurable_hard_stop=True,hard_stop_default=bool(constants['HS_DEFAULT']))
   report['hard_stop']={**hard_stop_detail,'enabled':None,'configurable':True,'default_enabled':bool(constants['HS_DEFAULT']),'runtime_from_parameter':True}
   dynamic['entries']={k:v for k,v in report['entries'].items() if k=='hook_configurable_hard_stop'}
-  if len(hooks)!=21+int(atomic)+2*int(polling)+int(ext_version=='1.6.7'):raise ValueError('EMU1101-EXT full guarded OEM hook count')
+  if len(hooks)!=21+int(atomic)+2*int(polling)+int(ext_version in ('1.6.7','1.6.8'))+3*int(ext_version=='1.6.8'):raise ValueError('EMU1101-EXT full guarded OEM hook count')
  remote['entries']={k:v for k,v in report['entries'].items() if k.startswith('hook_remote_')}
  if atomic:report['scheduler_atomic']={**scheduler,'enabled':True}
  if polling:report['polling']={**poll,'enabled':True}
- if ext_version=='1.6.7':
+ if ext_version in ('1.6.7','1.6.8'):
   report['ccl_ramp']={**ramp,'enabled':True}
  return result,report

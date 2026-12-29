@@ -2,7 +2,7 @@
 
 > **Port notation:** **UART0 = RS485-1/RS485-2 (shared pack bus)**; **UART1 = RS485 pair in the CAN socket**; **UART2 = local display/Bluetooth port**. UART1 carries RS485 traffic; the actual CAN interface uses separate pins in the same socket.
 
-`flash_packs.py` updates a declared set of packs over a local USB–RS485 adapter on UART0 at 19200 baud. It uses the existing `flash_gap.py` transfer and `boot_entry.py` entry procedure, then verifies each target before proceeding. The target must match one of the two current [release metadata files](../../firmware/releases/README.md). `--profile light` selects EMU1101-EXT Light 1.5.6; `--profile full` selects EMU1101-EXT Full 1.6.7. `--image PATH` may select another copy of the exact same release bytes; it does not permit arbitrary firmware.
+`flash_packs.py` updates a declared set of packs over a local USB–RS485 adapter on UART0 at 19200 baud. It uses the existing `flash_gap.py` transfer and `boot_entry.py` entry procedure, then verifies each target before proceeding. The target must match one of the two current [release metadata files](../../firmware/releases/README.md). `--profile light` selects EMU1101-EXT Light 1.5.7; `--profile full` selects EMU1101-EXT Full 1.6.8. `--image PATH` may select another copy of the exact same release bytes; it does not permit arbitrary firmware.
 
 The default invocation only prints an offline plan. **Only `--execute` opens serial ports or performs device operations.** The tool has no TCP transport and never automatically restores parameters, unlocks a pack, clears maintenance, retries a write or invokes recovery.
 

@@ -13,4 +13,9 @@ __pycache__/
 /mod/**/*.elf
 /mod/**/*.o
 
+# Separately supplied comparison images. Keep only the analysis and hashes in Git.
+/vendor/firmware/CAN1101\[V16.07.02_PN01_230328_PCBBLT\].ehex
+/vendor/firmware/CAN1101\[V16.07.03_PN01_240906_AS45\].ehex
+
 /AGENTS.md
+/STATUS.md

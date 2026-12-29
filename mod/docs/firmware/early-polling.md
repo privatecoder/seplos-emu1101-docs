@@ -33,9 +33,9 @@ The reference below uses OEM **16.06.13** (application SHA-256 `5c36a7e08fb881b3
 | OEM 16.06.13 | Wait for 30 ticks, about 150 ms | 1 A / 1 A | About 2 s |
 | Light 1.5.3, 1.5.4, 1.5.5 | Same fixed window | 1 A / 1 A | About 2 s |
 | Full 1.6.3, 1.6.4, 1.6.5 | Same fixed window; separate Full override | 1 A / 1 A | About 2 s |
-| Light 1.5.6 | Validated early completion; original expiry on missing/invalid reply | 1 A / 1 A | About 1 s **if** the entire round fits; otherwise 2 s or longer |
+| Light 1.5.6 and 1.5.7 | Validated early completion; original expiry on missing/invalid reply | 1 A / 1 A | About 1 s **if** the entire round fits; otherwise 2 s or longer |
 | Full 1.6.6 | Same early completion; separate Full override | 1 A / 1 A | Same conditional interval |
-| Full 1.6.7 | Same early completion; separate Full override | Configured 1–20 A / fixed 1 A; default 1 | Same conditional interval; setting the factor does not change scheduling |
+| Full 1.6.7 and 1.6.8 | Same early completion; separate Full override | Configured 1–20 A / fixed 1 A; default 1 | Same conditional interval; setting the factor does not change scheduling |
 
 ### Round duration and the one-second gate
 
@@ -85,7 +85,7 @@ The target need not be divisible by the step. The final update saturates exactly
 
 The following generic examples use twelve continuously online packs and a fixed ordinary target. Values are examples, not installation settings or recommended current limits.
 
-| Ramp scenario | Updates at d=1 | OEM / Light .3–.5 / Full .3–.5 at P=2 s | Light .6 / Full .6 / Full .7 default at P=1 s | Same early-poll profiles if P=2 s |
+| Ramp scenario | Updates at d=1 | OEM / Light .3–.5 / Full .3–.5 at P=2 s | Light .6–.7 / Full .6–.8 at default, P=1 s | Same early-poll profiles if P=2 s |
 |---|---:|---:|---:|---:|
 | 1560 A toward 10 A: first value at or below 840 A | 60 | ≈120 s | ≈60 s | ≈120 s |
 | 1560 → 10 A, exact target | 130 | ≈260 s | ≈130 s | ≈260 s |
@@ -94,7 +94,7 @@ The following generic examples use twelve continuously online packs and a fixed 
 | 840 → 10 A, exact target | 70 | ≈140 s | ≈70 s | ≈140 s |
 | 130 → 10 A, exact target | 10 | ≈20 s | ≈10 s | ≈20 s |
 
-Full 1.6.7 changes only the downward step when configured above 1:
+On Full 1.6.7 and 1.6.8 a factor above 1 changes only the downward step.
 
 | d, A per online pack/update | Bank step, N=12 | Updates until ≤840 A from 1560 A toward 10 A | Updates 1560 → 10 A | Seconds for exact 10 A at P=1 s / P=2 s | Updates 900 → 10 A | Seconds for exact 10 A at P=1 s / P=2 s |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -116,7 +116,7 @@ At d=3, 1560 → 10 A reaches 12 A after 43 updates, then clamps to 10 A on upda
 - **Online loss and poll configuration matter.** Fewer online packs reduce `N × d`; remaining configured timeout slots can still prolong the round. Do not compute the new speed from eligible-pack count or a stale online count. A no-slave/maintenance master aggregates only itself and uses N=1: for a hypothetical 900 → 75 A ordinary reduction, d=1 requires 825 updates (≈825 s at P=1 s), d=10 requires 83 updates (≈83 s), and d=20 requires 42 (≈42 s), absent an override. Maintenance is not a bank-wide instantaneous current limit.
 - **Choose the factor deliberately.** Higher factors make ordinary reductions larger while recovery remains gradual. If warnings fluctuate, repeated large drops followed by slow recovery may reduce charging throughput. The range 1–20 is an implemented configuration bound, not proof that any one value is optimal for an inverter. Default 1 preserves the previous per-update behavior.
 
-The [version matrix](ext-version-comparison.md#polling-and-ccl-matrix-through-full-167) compares the same conditions by release; the [configuration contract](configurable-ccl-ramp.md) defines the separate master-effective EXT setting. Native tests establish arithmetic and control-flow properties. Real UART0 round duration, CAN delivery and electrical inverter response remain unmeasured.
+The [version matrix](ext-version-comparison.md#polling-and-ccl-matrix-through-full-168) compares the same conditions by release; the [configuration contract](configurable-ccl-ramp.md) defines the separate master-effective EXT setting. Native tests establish arithmetic and control-flow properties. Real UART0 round duration, CAN delivery and electrical inverter response remain unmeasured.
 
 ## Image and host contract
 
@@ -124,7 +124,7 @@ Two guarded main-loop call sites are added in each profile. The polling extensio
 
 The wrapper uses 16 stack bytes; its validator adds 24 while called. Native callees retain their own stack usage, with the wrapper's 16 bytes added above that call chain. These figures are not a total firmware stack high-water measurement.
 
-The Light 1.5.6 / Full 1.6.6 profiles retain the 21-byte EXT05 layout, image-flag meanings and `000F` remote capability mask. Early polling adds no writable parameters, enable switches, protocol selectors or migration steps. Full 1.6.7 separately adds [CCL configuration](configurable-ccl-ramp.md) and capability `0010`. The firmware version and exact image identity identify this feature. Light/Full .4 and .5 builders remain supported and reproduce their prior image hashes.
+The Light 1.5.6 / Full 1.6.6 profiles retain the 21-byte EXT05 layout, image-flag meanings and `000F` remote capability mask. Early polling adds no writable parameters, enable switches, protocol selectors or migration steps. Full 1.6.7 separately adds [CCL configuration](configurable-ccl-ramp.md) and capability `0010`. Light 1.5.7 (`002F`) and Full 1.6.8 (`007F`) retain the polling schedule. The [SOC features](full-detection.md) can change which packs contribute to the target. Light/Full .4 and .5 builders remain supported and reproduce their prior image hashes.
 
 ## Validation and limits
 

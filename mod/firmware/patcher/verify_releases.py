@@ -16,7 +16,7 @@ PUBLIC_METADATA = PROJECT_ROOT / 'mod' / 'firmware' / 'releases'
 
 
 def verify_existing(raw, metadata):
-    from seplos.profiles import require_profile
+    from seplos.profiles import require_profile, capabilities
     require_profile(metadata['patch_version'])
     """Check exact EHEX/APP hashes and the embedded EXT identity independently."""
     image = Image.parse(raw.decode('ascii'))
@@ -49,7 +49,7 @@ def verify_existing(raw, metadata):
         raise ValueError(f'build_id mismatch for {metadata["name"]}')
     if info[18] != metadata['image_flags']:
         raise ValueError(f'image_flags mismatch for {metadata["name"]}')
-    expected_caps = 31 if metadata['patch_version'] == '1.6.7' else 15
+    expected_caps = capabilities(metadata['patch_version'])
     if int.from_bytes(info[19:21],'big') != expected_caps or metadata.get('remote_capabilities') != expected_caps:
         raise ValueError('remote_capabilities mismatch')
     actual.update(build_id=build_id.hex(), info_hex=info.hex(),
@@ -87,7 +87,7 @@ def main(argv=None):
     profiles = [(path, json.loads(path.read_text())) for path in metadata_paths]
     if args.metadata_dir.resolve() == PUBLIC_METADATA.resolve() and len(profiles) != 2:
         parser.error('expected exactly two current public release metadata files')
-    from seplos.profiles import require_profile, CURRENT_VERSIONS
+    from seplos.profiles import require_profile, capabilities, CURRENT_VERSIONS
     if args.metadata_dir.resolve() == PUBLIC_METADATA.resolve() and {m.get('patch_version') for _, m in profiles} != set(CURRENT_VERSIONS):
         parser.error('expected one metadata file for each current profile')
     for _, metadata in profiles:

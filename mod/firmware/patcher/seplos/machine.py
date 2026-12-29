@@ -142,7 +142,7 @@ class Machine:
   elif address==self.f['iap_program']:
    dest=uc.reg_read(UC_ARM_REG_R0);source=uc.reg_read(UC_ARM_REG_R1);count=uc.reg_read(UC_ARM_REG_R2)
    if (self.real_parameter_flash and dest in (0x25000,0x26000)) or (self.real_soc_flash and dest in (0x2b000,0x2c000)):
-    assert source==self.r['iap_buffer'] and count==(44 if dest<0x27000 else 6),'unexpected record programming'
+    assert source==self.r['iap_buffer'] and count==((46 if self.facts.get("soc",{}).get("policy") else 44) if dest<0x27000 else 6),'unexpected record programming'
     self.nv_step+=1;self.nv_ops.append(('program',dest,count))
     if self.nv_step not in self.nv_fail_at:self.put(dest,bytes(a&b for a,b in zip(self.read(dest,count*4),self.read(source,count*4))))
     if self.real_soc_flash and dest in (0x2b000,0x2c000):uc.reg_write(UC_ARM_REG_PRIMASK,0)

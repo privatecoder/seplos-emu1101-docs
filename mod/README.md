@@ -4,7 +4,9 @@
 
 EMU1101-EXT (EMU1101 Extended Firmware). Custom firmware for Seplos BMS 2.0 (EMU1101, hardware V16).
 
-The offline patcher builds cumulative EMU1101-EXT firmware directly from compatible OEM images. Current profiles are **Light 1.5.6** and **Full 1.6.7**.
+The offline patcher builds cumulative EMU1101-EXT firmware directly from compatible OEM images. Current profiles are **Light 1.5.7** and **Full 1.6.8**.
+
+[Why 99% can persist and how recharge waiting works](docs/firmware/full-detection.md) covers the 12 operating questions. Both profiles expose a live snapshot. Full 1.6.8 adds per-pack Monitor and Active modes. OEM behavior is the default.
 
 Addressed parameter/identity access, maintenance, UART0 marker access, UART1 power/RTC access control and storage diagnostics are available from Light 1.5.3 and Full 1.6.3. Full 1.6.3 also provides persistent individual pack lock, verified SOC saving before planned reset and configurable recharge-waiting hard stop. Shared history, active/stored calibration and persisted-capacity/live-energy reads start at Light 1.5.4 and Full 1.6.4. The atomic scheduler fix starts at Light 1.5.5 and Full 1.6.5. Validated early UART0 poll completion starts at Light 1.5.6 and Full 1.6.6. Full 1.6.7 adds a [separate numeric EXT setting](docs/firmware/configurable-ccl-ramp.md) for downward CCL steps of 1–20 A per online pack per update, default 1, with a fixed upward step of 1. The normal application workflow configures the master and excludes the field from OEM parameter replication. See [feature availability](docs/firmware/README.md#feature-availability).
 

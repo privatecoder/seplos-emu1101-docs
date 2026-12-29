@@ -41,6 +41,21 @@ class FixtureBoundary(unittest.TestCase):
         for name in json.loads(registry.read_text())['fixtures']:
             self.assertIsInstance(corpus.fixture(name), dict)
 
+    def test_originals_ignore_unregistered_images_but_check_registered_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            originals = corpus.original_files()
+            self.assertEqual(len(originals), 7)
+            directory = root / corpus.MANIFEST['originals']
+            directory.mkdir(parents=True)
+            for path in originals:
+                (directory / path.name).write_bytes(path.read_bytes())
+            (directory / 'comparison.ehex').write_bytes(b'unregistered')
+            self.assertEqual(corpus.original_files(root), [directory / p.name for p in originals])
+            (directory / originals[-1].name).write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'corpus input integrity'):
+                corpus.original_files(root)
+
     def test_corpus_requires_exact_inputs_and_rejects_corruption(self):
         self.assertTrue(all(group.get('files') for group in corpus.MANIFEST['groups']),
                         'binary inputs must be listed explicitly')

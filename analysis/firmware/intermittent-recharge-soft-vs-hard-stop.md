@@ -1,8 +1,10 @@
 # Intermittent recharge: soft stop vs. hard stop
 
-When a pack is full and intermittent recharge is enabled, the retained OEM builds use either a soft stop or the SP80 hard-stop mask. The code establishes output requests and reported limits; electrical load sharing remains conditional on the fitted power stage. The comparison below concerns the seven retained OEM images; EMU1101-EXT Full 1.6.3 and later provide runtime selection, described at the end.
+When a pack is full and intermittent recharge is enabled, the retained OEM builds use either a soft stop or the SP80 hard-stop mask. The code establishes output requests and reported limits; electrical load sharing remains conditional on the fitted power stage. The comparison below covers the seven 16.04/16.06 images. [Both 16.07 variants](oem-16-07.md#charge-limits-and-protection-inputs) also use the soft mask and have different CAN behavior. EMU1101-EXT Full 1.6.3 and later provide runtime selection, described at the end.
 
 Confidence tags as in the rest of this documentation: **confirmed** = read from the code, **probable** = inferred, **assumption** = interpretation (here: hardware behaviour that the firmware cannot show).
+
+[Qualification at 99% and above](../../mod/docs/firmware/full-detection.md) explains how Full 1.6.8 Active can add a wait before the existing soft/hard decision, with examples of release, protection priority and mixed packs.
 
 ## 1. Terms
 
@@ -124,7 +126,7 @@ The standard 16.06.11–16.06.13 then keep all later fixes without the side effe
 
 ## 6. Hard stop on later firmware versions
 
-SP80 differs from 16.06.04 by exactly one byte: `movs r4,#0x71` becomes `movs r4,#0x73` in the function "charging forbidden" *(confirmed)*. The same instruction sequence exists unchanged in all later versions, only at a different address:
+SP80 differs from 16.06.04 by exactly one byte: `movs r4,#0x71` becomes `movs r4,#0x73` in the function "charging forbidden" *(confirmed)*. The same instruction occurs at the following offsets in the 16.06 series.
 
 | Version | Offset in the image | Original | Hard stop |
 |---|---|---|---|

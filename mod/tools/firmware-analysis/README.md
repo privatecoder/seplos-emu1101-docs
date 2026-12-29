@@ -3,19 +3,22 @@
 > **Port notation:** **UART0 = RS485-1/RS485-2 (shared pack bus)**; **UART1 = RS485 pair in the CAN socket**; **UART2 = local display/Bluetooth port**. UART1 carries RS485 traffic; the actual CAN interface uses separate pins in the same socket.
 
 The [capability renderer](write_access.py) compares the exact OEM 16.06.13,
-EMU1101-EXT Light 1.5.6 and Full 1.6.7 images, covering 87 parameters, 64 switch
-positions and 24 action rows. Function availability starts at Light 1.5.3+ /
+EMU1101-EXT Light 1.5.7 and Full 1.6.8 images, covering 87 parameters, 64 switch
+positions and 25 action rows. Function availability starts at Light 1.5.3+ /
 Full 1.6.3+, with shared remote reads from `.4+` and atomic cleanup from `.5+`.
 Public release JSONs supply the current identities.
 
 ```sh
-PROJECT='/path/to/Seplos V2 10E BMS'
+PROJECT='/path/to/Seplos BMS'
+export SEPLOS_RELEASE_IMAGES='/path/to/generated-images'
 SEPLOS_PY="$HOME/.local/share/seplos-oem-patcher/venv/bin/python"
 ANALYSIS="$PROJECT/mod/tools/firmware-analysis"
 cd /private/tmp
-"$SEPLOS_PY" -I -B "$ANALYSIS/write_access.py" --verify
+"$SEPLOS_PY" -I -B "$ANALYSIS/write_access.py" --verify --images "$SEPLOS_RELEASE_IMAGES"
 "$SEPLOS_PY" -I -B "$ANALYSIS/write_access.py" --markdown --out /private/tmp/new-matrix.md
 ```
+
+Set `SEPLOS_RELEASE_IMAGES` to the directory containing both generated EHEX files for the command above and the release integration tests. Without an explicit directory the verifier uses the patcher corpus default.
 
 `--verify` checks the OEM and two current release EHEX/application hashes,
 EXT05 metadata/template and source-defined build-ID digest against

@@ -2,6 +2,12 @@
 
 > **Port notation:** **UART0 = RS485-1/RS485-2 (shared pack bus)**; **UART1 = RS485 pair in the CAN socket**; **UART2 = local display/Bluetooth port**. UART1 carries RS485 traffic; the actual CAN interface uses separate pins in the same socket.
 
+## SOC observation and per-pack policy, 2026-12-29
+
+- Add addressed snapshot decoding, capability checks, explicit Full policy commands and offline frame generation. Include the separate setting in the [25-action matrix](../docs/firmware/uart-write-capabilities.md).
+- During the bounded post-WFG application check, accept a valid delayed or fragmented `51` reply to the same probe. Keep the pending-byte checks for bootloader writes and the separate batch identity and backup checks.
+- Update current release pins to Light 1.5.7 and Full 1.6.8. Preserve reference metadata for the earlier images.
+
 ## Tooling and functional-contract consistency, 2026-11-13
 
 - Function availability starts at Light 1.5.3+ / Full 1.6.3+, with shared remote reads at .4+ and atomic scheduler cleanup at .5+. Earlier development contracts remain in the firmware changelog and local evidence.

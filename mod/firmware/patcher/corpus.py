@@ -42,18 +42,25 @@ def fixture(name, root=PATCHER_ROOT / 'tests' / 'fixtures'):
     return json.loads(raw)
 
 
+def _group_files(root, group):
+    directory = root / group['directory']
+    files = []
+    for entry in group['files']:
+        path = directory / entry['name']
+        _checked_bytes(path, entry, 'corpus input')
+        files.append(path)
+    return files
+
+
+def original_files(root=PROJECT_ROOT):
+    """Only registered OEM inputs have reviewed layout and code contracts."""
+    group, = (g for g in MANIFEST['groups'] if g['name'] == 'Original Firmware')
+    return _group_files(root, group)
+
+
 def corpus_groups(root=PROJECT_ROOT):
     """Require all 16 named, hashed inputs; unrelated files never extend the corpus."""
-    groups = []
-    for group in MANIFEST['groups']:
-        directory = root / group['directory']
-        files = []
-        for entry in group['files']:
-            path = directory / entry['name']
-            _checked_bytes(path, entry, 'corpus input')
-            files.append(path)
-        groups.append((group['name'], files))
-    return groups
+    return [(g['name'], _group_files(root, g)) for g in MANIFEST['groups']]
 
 
 def legacy_files():

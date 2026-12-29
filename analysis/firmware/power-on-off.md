@@ -93,7 +93,7 @@ The discharge MOSFET (on-off bit 0, GPIO 13) is **off** as long as any of the fo
 - Empty flag (`0x200000F5` bit 0, set when the SOC jumps to 0 % due to UVP)
 - System status bit 5 "off"
 
-**Charging recovery precedes the inhibits above:** with system status bit 7 set (charge current at least 3.01 A; clears below 2.81 A), `0x719C–0x71B8` jumps to the output stage before testing them. Without cell/pack UVP it enables discharge even while off is set. Pending UVP is cleared first; discharge remains inhibited only in that clearing cycle. This is more than merely clearing UVP. Re-enabling may require [precharge](states-and-triggers.md#soft-start-precharge). A synthetic 4 A case enables both MOSFETs while the initial off bit is still set; subsequent state processing can clear off in the same cycle. *(confirmed: code and counterexample)*
+**Charging recovery precedes the inhibits above:** with system status bit 7 set (charge current at least 3.00 A; clears below 2.80 A), `0x719C–0x71B8` jumps to the output stage before testing them. Without cell/pack UVP it enables discharge even while off is set. Pending UVP is cleared first; discharge remains inhibited only in that clearing cycle. This is more than merely clearing UVP. Re-enabling may require [precharge](states-and-triggers.md#soft-start-precharge). A synthetic 4 A case enables both MOSFETs while the initial off bit is still set; subsequent state processing can clear off in the same cycle. *(confirmed: code and counterexample)*
 
 ## Off triggers and delayed supply shutdown
 

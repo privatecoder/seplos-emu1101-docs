@@ -2,7 +2,7 @@
 
 > **Port notation:** **UART0 = RS485-1/RS485-2 (shared pack bus)**; **UART1 = RS485 pair in the CAN socket**; **UART2 = local display/Bluetooth port**. UART1 carries RS485 traffic; the actual CAN interface uses separate pins in the same socket.
 
-Seven OEM firmware images for the BMS, targeting the EMU1101 platform and hardware V16. The files in [`vendor/firmware/`](../../vendor/firmware) are the unmodified vendor `.ehex` files, as extracted from the ZIP archives in which the vendor distributes them. Use the hashes below to check that a file you got elsewhere is identical.
+The nine analyzed images share the EMU1101 and hardware V16 identifiers. The [firmware directory](../../vendor/firmware) contains the seven 16.04 and 16.06 files. For 16.07, use the hashes below to identify independently obtained files. The two 16.07 variants differ in peripheral use and parameter behavior. A matching header alone cannot establish compatibility. The version bytes alone cannot distinguish the two builds.
 
 [Product, hardware and firmware naming](../hardware/product-identification.md) keeps hardware V16 separate from the complete OEM firmware version.
 
@@ -19,11 +19,15 @@ Seven OEM firmware images for the BMS, targeting the EMU1101 platform and hardwa
 | `CAN1101[V16.06.11_PN01_240713].ehex` | 16.06.11 | 2024-07-13 | – | 148285 | `2dae963fd5aa11aa3eb6b97e20528e62fd0475d9964a5dae1f6284af711653a0` | `06936453b5e7b72e2231ad6950967893` | 52452 | `b686b69e69878390fddf24f54cb2ab6569ce305c2c52b300e9a67b533fd99747` |
 | `CAN1101[V16.06.12_PN01_241209].ehex` | 16.06.12 | 2024-12-09 | – | 148338 | `46d25a5f565ae01445d34d05c35d5202d5fbe46dcf7dc474895e6a2c84109506` | `43ee66be561e9b087c9326869ed972e9` | 52472 | `f487ac4bc3b89c5f9afde647aa1acd8c1e7b260e6b20a1a286123abe4cf607a2` |
 | `CAN1101[V16.06.13_PN01_250607].ehex` | 16.06.13 | 2025-06-07 | – | 150085 | `0ea75c9834cf19789a58f58db8cde1a2bbd722a8f5a7bde7f00106f59b91ccf6` | `b2830bc660218b9515de2c58a426d440` | 53092 | `5c36a7e08fb881b3c2ca6a22888ecb63585c3eb6811fb67b67cc9d0d0ecdde95` |
+| `CAN1101[V16.07.02_PN01_230328_PCBBLT].ehex` | 16.07.02 | 2023-03-28 | PCBBLT | 141416 | `ebfdc9c8d54f22028d605036a9d19a4fba1d49a5c6016a70937e57bb46fd843f` | `a1edd1a48e0b0520ab34a2f60df4bbc0` | 50012 | `0a17179776d815ba6980e61f5983dbc986a7979a87e5e5decf811496af0608ba` |
+| `CAN1101[V16.07.03_PN01_240906_AS45].ehex` | 16.07.03 | 2024-09-06 | AS45 | 155125 | `8dffe6e4c5d270b9d09315fed8554f6c9ebc2c85f2892a6ca3cd68a45ae2f689` | `0708a1452f0a1f90873f13cfee8ada30` | 54884 | `3c177dc3544b59cd508b2bdf14ce5a2cabdb0a5ddf298d82599e5d04f2a5be2b` |
 
-Verify:
+Verify the included files and, optionally, a separately supplied image.
 
 ```sh
 shasum -a 256 vendor/firmware/*.ehex
+# For a separately supplied image, set OEM_EHEX to its path.
+shasum -a 256 "$OEM_EHEX"
 ```
 
 ## File name and header
@@ -51,8 +55,10 @@ The [manufacturer catalogue photograph](../hardware/hardware-specifications.md#s
 | 16.06.11 | CAN protocol MUST, new charge logic, many Modbus blocks |
 | 16.06.12 | temperature-hysteresis bug fix, CCL "active" mode for multi-pack, Pylontech ADR 0x02 |
 | 16.06.13 | Modbus fixes and additions, ASCII/binary tunnel 0xAA/0xAB; no change to battery logic or CAN protocol 1 |
+| 16.07.02 `_PCBBLT` | UART3 companion service, two compensation points, reduced multi-pack CCL in active mode |
+| 16.07.03 `_AS45` | UART3 companion service, staged P82 for cell 5, wider capacity learning arithmetic |
 
-Details: [firmware changelog](firmware-changelog.md). How to determine the running patch level: [firmware analysis](firmware-analysis.md) (patch derivation).
+[16.07 comparison and parameter caveats](oem-16-07.md) · [firmware changelog](firmware-changelog.md). How to determine the running patch level: [firmware analysis](firmware-analysis.md) (patch derivation).
 
 The vendor update instructions use the FirmwareUpdate tool over UART0/RS485. The
 bench setup used 19200 baud; the bootloader rate specifically paired with the
@@ -61,13 +67,10 @@ bench setup used 19200 baud; the bootloader rate specifically paired with the
 
 ## Archive provenance and patcher input
 
-The table above identifies the seven canonical EHEX payloads by complete file and decoded-image hashes.
+The seven 16.04 and 16.06 files have archive provenance. The two 16.07 hashes identify the supplied files independently of any archive or release history.
 `Seplos update doc.docx` was extracted from the original 16.06.11 ZIP and is
 retained with the [vendor update documents](../../vendor/docs/batterymonitor).
-The complete original ZIP archives, including macOS metadata, remain in the
-ignored local backup collection. Duplicate download copies are also retained
-locally rather than alongside the canonical OEM files.
 
-Pass an original EHEX to the [offline patcher](../../mod/firmware/patcher).
+Use the exact 16.06.13 reference EHEX with the [offline patcher](../../mod/firmware/patcher). Both 16.07 inputs fail its build checks.
 Already EMU1101-EXT-patched inputs are deliberately rejected. Raw backups and
 locally generated patch images are not included in a fresh public checkout.

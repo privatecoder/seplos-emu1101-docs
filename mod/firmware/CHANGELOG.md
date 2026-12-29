@@ -4,7 +4,18 @@
 
 EMU1101-EXT (EMU1101 Extended Firmware). Custom firmware for Seplos BMS 2.0 (EMU1101, hardware V16).
 
-Versioned Light releases start at 1.5.3; versioned Full releases start at 1.6.3. Earlier builds use versionless development identifiers. Development builds have unique dated identifiers without semantic versions. These identifiers track functional development and evidence; they do not assert a new binary identity for archived images. Current EXT05 identities and checksums are bound by the [release metadata](releases/README.md). The published patcher supports Light 1.5.4/1.5.5/1.5.6 and Full 1.6.4/1.6.5/1.6.6/1.6.7.
+Versioned Light releases start at 1.5.3; versioned Full releases start at 1.6.3. Earlier builds use versionless development identifiers. Development builds have unique dated identifiers without semantic versions. These identifiers track functional development and evidence; they do not assert a new binary identity for archived images. Current EXT05 identities and checksums are bound by the [release metadata](releases/README.md). The published patcher supports Light 1.5.4/1.5.5/1.5.6/1.5.7 and Full 1.6.4/1.6.5/1.6.6/1.6.7/1.6.8.
+
+## EMU1101-EXT Full 1.6.8, 2026-12-29
+
+- Add [per-pack SOC qualification](../docs/firmware/full-detection.md) with OEM default, Monitor and Active. Separate waiting at 99.0–100.0% from native Q correction. Preserve the earlier 98% path, charging OVP and capacity-learning code.
+- Add snapshot 64/09 and addressed 64/0A–0B with mirrored configuration and UART1 Group0.bit0 write permission. Keep the 87-value block and CCL trailer intact. Use 184 bytes per mirror and 36 additional SRAM bytes in total.
+- Pin the PN01 250607 application. Build `dfec541bb319d039` has 28 guarded hooks, EXT05 mask 007F and 370 passing native groups. Byte-identical offline rebuild. No hardware testing.
+
+## EMU1101-EXT Light 1.5.7, 2026-12-29
+
+- Add the read-only 32-byte SOC snapshot at 64/09 on both addressed ports. Preserve OEM charge decisions, eight guarded hooks and zero added retained RAM.
+- Pin the PN01 250607 application. Build `b0b2891622f8db39` has EXT05 mask 002F and 271 passing native groups. Byte-identical offline rebuild. No hardware testing.
 
 ## Public release documentation audit, 2026-11-14
 

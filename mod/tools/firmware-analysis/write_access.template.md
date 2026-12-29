@@ -5,7 +5,7 @@
 The versioned feature baselines are **Light 1.5.3+** and **Full 1.6.3+**.
 Shared remote reads are available from Light 1.5.4+ / Full 1.6.4+, and atomic
 scheduler cleanup from Light 1.5.5+ / Full 1.6.5+ and validated early UART0 polling from Light 1.5.6+ / Full 1.6.6+. The tables compare the exact
-OEM 16.06.13, Light 1.5.6 and Full 1.6.7 images listed below. Determine each target's capabilities with 64/03;
+OEM 16.06.13, Light 1.5.7 and Full 1.6.8 images listed below. Determine each target's capabilities with 64/03;
 command 51 reports the OEM base family and cannot identify the patch release.
 Unknown images require separate analysis. The catalogue verifies current input
 hashes, EXT05 metadata/template and build-ID digests against public release
@@ -37,7 +37,7 @@ are decimal. Pack 11 uses ASCII address 0B. Normal DIP addresses are 0–15;
 EMU1101-EXT addressed operations accept 0–21. These are local capabilities, without
 a master proxy. A dash means no implemented route.
 
-**[W]** Group0.Bit0=1 permits A1 writes and Full 1.6.7 CCL-setting writes through UART1.
+**[W]** Group0.Bit0=1 permits A1 writes and supported CCL or SOC settings through UART1.
 
 **[P]** Requires image flag bit 1 and Group0.Bit3=1; 0 denies access in every versioned release. This permission covers power, restart and RTC writes through UART1;
 UART0 uses its original path, and UART1 RTC reads need no power permission.
@@ -61,7 +61,9 @@ without the name. Individual P values are not directly writable registers.
 
 The Full 1.6.7 CCL step is a **separate persistent numeric EXT setting**, not one of those 87 values or a Function bit. Its own `64/07` read and `64/08 value` write leave the OEM block unchanged. The normal application control targets the identified master and must be excluded from OEM XML and copy/apply-to-all-pack operations. Addressed slave access exists in firmware, but no replication is required. [OpenBMS / Home Assistant contract](../../docs/firmware/openbms-monitor.md#full-167-ccl-configuration).
 
-[Version and timing matrix](../../docs/firmware/ext-version-comparison.md#polling-and-ccl-matrix-through-full-167) compares fixed-window and early-poll releases, several downward factors, and conditional seconds estimates. Setting units are A per online pack per aggregate update, not A/s.
+[Version and timing matrix](../../docs/firmware/ext-version-comparison.md#polling-and-ccl-matrix-through-full-168) compares fixed-window and early-poll releases, several downward factors, and conditional seconds estimates. Setting units are A per online pack per aggregate update, not A/s.
+
+[Final charge qualification](../../docs/firmware/full-detection.md) is a per-pack setting from Full 1.6.8. Read it with `64/0A` and write it explicitly with `64/0B`. UART1 requires [W] to write. Check each pack individually. The downward CCL step still acts on the master only.
 
 ## Additional read and service operations
 
@@ -86,14 +88,14 @@ does not reset, alter parameters or release an individual pack lock.
 
 UART0/UART1 64/03 returns identical EXT05 information for a given pack: 21 decoded
 bytes, LENGTH 402A. Offsets 0–2 EXT, 3 format, 4–6 OEM base, 7–9 patch version,
-10–17 build ID, 18 image flags, 19–20 capability mask u16 BE 000F (Light) or 001F (Full 1.6.7). It contains no runtime marker or state fields.
+10–17 build ID, 18 image flags, 19–20 capability mask u16 BE 002F (Light 1.5.7) or 007F (Full 1.6.8). It contains no runtime marker or state fields.
 Flag 0x10 identifies UART0 marker/info support.
 
 From Light 1.5.4+ / Full 1.6.4+, read-capability bits 0/1/2/3 mean UART1 history, calibration pages, persisted SOC contents and full-width live energy. Discover support through the explicit mask; never infer it from a version or image flag. Reads require no master role, marker or Group0 enable flag. UART1 RX injection at the EEPROM transfer boundary is model-tested; deterministic native cases cover timer/protection/CMP execution and concurrent UART0 reception, while physical multi-pack polling and timing remain untested. Existing 64/04 is unchanged. [Remote diagnostics](../../docs/firmware/remote-diagnostics.md) defines exact layouts, shared-cursor rollback and snapshot/boot limits. UART2 is unchanged.
 
 ## Availability and variant rules
 
-The table above compares the concrete current Light 1.5.6 / Full 1.6.7 images. Feature availability
+The table above compares the concrete current Light 1.5.7 / Full 1.6.8 images. Feature availability
 in the versioned release lines begins as follows; earlier development steps are
 listed separately in the [changelog](../../firmware/CHANGELOG.md).
 
@@ -106,6 +108,8 @@ listed separately in the [changelog](../../firmware/CHANGELOG.md).
 | Atomic scheduler cleanup | Light 1.5.5 onward | Full 1.6.5 onward |
 | Validated early UART0 poll completion | Light 1.5.6 onward | Full 1.6.6 onward |
 | Configurable downward CCL, 64/07–08 | Unavailable | Full 1.6.7 onward |
+| Live SOC snapshot, 64/09 | Light 1.5.7 onward | Full 1.6.8 onward |
+| Per-pack SOC policy, 64/0A–0B | Unavailable | Full 1.6.8 onward |
 
 Both variants permit UART1 Power/RTC with Group0.Bit3=1. Image flag 0x08
 records this standard rule and is set in every versioned release. Group0 FF
@@ -122,7 +126,7 @@ and verifies both original SOC copies before addressed UART0/UART1 45/06.
 RTN08 prevents reset on storage/verification failure; FF does not checkpoint or
 reset. UART1 still needs [P]. Light retains the OEM UART0 45 broadcast paths.
 
-The seven buildable profiles use EXT05. EXT05 patch bytes are 01 05 06 / 01 06 07 in the current Light/Full builds. Diagnostic flag0x20 is present in both; checkpoint flag0x40
+The nine buildable profiles use EXT05. EXT05 patch bytes are 01 05 07 / 01 06 08 in the current Light/Full builds. Diagnostic flag0x20 is present in both; checkpoint flag0x40
 is Full-only. Current soft-default image flags are3A/FE; a static hard-stop
 Light build uses3B. Full protects bit 5 even during malformed UART0/UART2 imports.
 Addressed UART0/UART1 on/off returns RTN08/LENGTH0000 on a persistence failure;
@@ -242,7 +246,7 @@ read-only. Pylontech supplies no additional configuration write route here.
 
 ## Reproduction
 
-Run `write_access.py` with --verify, --markdown or no option for JSON.
+Use `write_access.py --verify --images DIR` to check the release files, `--markdown` to render this page or no options for JSON.
 Verification uses current release input hashes and embedded EXT05 templates;
 it needs no historical build reports and does not rerun native tests.
 Use --out NEW_FILE to write without overwriting an existing file. Native emulator

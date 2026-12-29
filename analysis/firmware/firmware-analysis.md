@@ -16,6 +16,8 @@ The [Ghidra OEM review](ghidra-oem-review.md) adds per-image coverage and build-
 
 ## 1. Files examined
 
+The tables and cross-version statements here cover the seven 16.04 and 16.06 images. The [separate 16.07 comparison](oem-16-07.md) covers PCBBLT and AS45, including UART3, different protection inputs and AS45 cell-5 compensation.
+
 | File (`../../vendor/firmware/`) | Lines | SHA-256 (prefix) | Image size | Stack top | Reset vector | Image SHA-256 (prefix) |
 |---|---|---|---|---|---|---|
 | `CAN1101[V16.04.06_PN01_220924_9600].ehex` | 3024 | `2b00410571fcb9da` | 48,096 B (0xBBE0) | 0x200017D8 | 0xB629 | `fa38fbd4dba02eb4` |
@@ -193,13 +195,10 @@ retained in the ignored identity evidence collection
 | RTC | (driver `0x58E2`/`0x5882`) | ASCII 0x4D/0x4E | Error → event 8 bit 1 |
 | Watchdog | `0x50009000` | ASCII 0x45 type 6 = restart | |
 
-**Manufacturer port specifications:** The48150-10E manual p.27 explicitly
-specifies 9600-baud RM485 in theCAN socket:1/8=B,2/7=A,4=CAN-H,5=CAN-L,3/6=GND.
-The48200 manual instead labels thoseRS485 wiresNC; its image onPDF p.38 shows
-Bluetooth LCD004 besideLCD003. This establishes the accessories, without proving
-their exact wire format or its binding to theUART2 dispatcher. Other hardware
-specifications and source discrepancies are kept separate from code findings in
-[the manual comparison](../hardware/hardware-specifications.md).
+The [48150 and 48200 manuals](../hardware/hardware-specifications.md#socket-pinout)
+specify 9,600-baud RM485 on the CAN socket (PDF p.27). Pins 1/8 carry
+RS485-B, 2/7 carry RS485-A, 4 carries CAN-H, 5 carries CAN-L and 3/6 are ground.
+The pinout alone does not establish a display's wire format or UART2 routing.
 
 ### 5.2 Function map (selection, 06.13)
 
@@ -300,7 +299,7 @@ In 06.13, many variables above approx. `0x200000C0` are shifted by **+7 or +8 by
 | `0x200012F6/F8/FA` | u16 | History: count / start / read pointer | confirmed |
 | `0x20001634` / `0x20001627` / `0x2000161E` | struct | Master aggregates: extreme values / pack numbers of the extreme values / OR of all alarm events | confirmed |
 | `0x200015E0` / `0x200015EC` | u32 | Coulomb counter: maximum (full capacity·3600) / current value (remaining capacity·3600) | confirmed |
-| `0x200000AC` | u8 | **System status** (bit 0 discharging, 1 charging, 2 "Float" = internal "charge path active" flag, not a float charging mode, 3 never set, 4 standby, 5 off, 6 discharge current ≥ 3 A, 7 charge current ≥ 3.01 A (clears below 2.81 A); see [system status](states-and-triggers.md#charging--discharging--standby--off-system-status)) | confirmed |
+| `0x200000AC` | u8 | **System status** (bit 0 discharging, 1 charging, 2 "Float" = internal "charge path active" flag, not a float charging mode, 3 never set, 4 standby, 5 off, 6 discharge current ≥ 3 A, 7 charge current ≥ 3.00 A (clears below 2.80 A); see [system status](states-and-triggers.md#charging--discharging--standby--off-system-status)) | confirmed |
 | `0x200000B5` | u8 | **On-off state** (bit 0 discharge MOS, 1 charge MOS, 2 current limiting, 3 heater) | confirmed |
 | `0x200000BB` | u8 | 06.11: copy of the temperature event state before current-direction masking; 06.12/06.13: independent hysteresis working state, masked by BitGroup2 before charge/discharge lock evaluation | confirmed |
 | `0x200000E8` | u8 | (06.13) state of the 0xAA/0xAB relay (1…4) | confirmed |

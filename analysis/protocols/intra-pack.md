@@ -112,7 +112,7 @@ Light 1.5.6+ / Full 1.6.6+ replace the fixed successful-response dwell with vali
 
 The .6 mandatory suites execute the native parser, decoder, FIFO/silence paths and complete eleven-slave rounds, including enabled protection interrupts. Earlier round completion may make aggregate updates eligible on successive slow passes; no sub-second physical round is promised. See [early polling contract, test scope and limits](../../mod/docs/firmware/early-polling.md).
 
-[Calculated intervals and CCL descent examples through Full 1.6.7](../../mod/docs/firmware/early-polling.md#calculated-timing-across-firmware-versions) separate configured poll slots, online count, charge eligibility and the aggregate gate. A faster completed round is not an extra ramp step for each slave response.
+[Calculated intervals and CCL descent examples through Full 1.6.8](../../mod/docs/firmware/early-polling.md#calculated-timing-across-firmware-versions) separate configured poll slots, online count, charge eligibility and the aggregate gate. A faster completed round is not an extra ramp step for each slave response.
 
 ### On/off broadcast
 

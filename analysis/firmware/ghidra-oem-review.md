@@ -4,7 +4,7 @@
 
 ## Corpus and source identity
 
-All seven retained OEM applications were imported with Ghidra 12.1.4,
+The seven 16.04 and 16.06 OEM applications were imported with Ghidra 12.1.4,
 `ARM:LE:32:Cortex`, explicit Thumb context and byte-addressed application base
 0. The 16 pseudo-HEX header records are separated from the contiguous,
 checksum-valid Intel HEX application. The corpus coverage figures describe

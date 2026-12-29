@@ -2,7 +2,7 @@ from pathlib import Path
 import sys, unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from corpus import ORIGINALS, LEGACY, legacy_files, historical_input, fixture
+from corpus import original_files
 from seplos.image import Image
 from seplos.analysis import discover
 
@@ -11,7 +11,7 @@ class Probe(unittest.TestCase):
   self.assertTrue((ROOT/'seplos'/'machine.py').exists(), 'OEM execution probe missing')
  def test_each_oem_actual_layout_and_serialization(self):
   from seplos.machine import probe
-  for path in sorted((ORIGINALS).glob('*.ehex')):
+  for path in original_files():
    with self.subTest(image=path.name):
     im=Image.read(path); facts=discover(im)
     if '16.04.06' in path.name:

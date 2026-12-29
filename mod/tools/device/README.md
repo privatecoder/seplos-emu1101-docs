@@ -3,7 +3,7 @@
 > **Port notation:** **UART0 = RS485-1/RS485-2 (shared pack bus)**; **UART1 = RS485 pair in the CAN socket**; **UART2 = local display/Bluetooth port**. UART1 carries RS485 traffic; the actual CAN interface uses separate pins in the same socket.
 
 EMU1101-EXT (EMU1101 Extended Firmware) is custom firmware for Seplos BMS 2.0
-(EMU1101, hardware V16). The current versions are Light 1.5.6 and Full 1.6.7;
+(EMU1101, hardware V16). The current versions are Light 1.5.7 and Full 1.6.8;
 Light 1.5.4/1.5.5 and Full 1.6.4/1.6.5/1.6.6 remain explicit reference builders. The Light branch
 uses 1.5.x; Full uses 1.6.x. Every versioned release uses 1=enabled and 0=denied
 permission semantics.
@@ -84,7 +84,7 @@ profiles advertise these reads through the EXT05 capability mask.
 Read fresh `info` for each addressed board.
 The identity decoder requires the 21-byte EXT05 format and rejects old formats
 and prefixes. The version bytes, eight-byte build ID, image flags and capability
-bits retain their field positions; Light uses capability mask `0x000F`; Full 1.6.7 uses `0x001F`,
+bits retain their field positions; Light uses capability mask `0x002F`; Full 1.6.8 uses `0x007F`,
 including the configurable CCL decrease.
 Marker status remains the five-byte raw response to command `64/02`. The
 [wire contract](../../docs/firmware/remote-diagnostics.md)
@@ -135,6 +135,10 @@ The historical source tree, its five chained builders, fixed emulator, laborator
 ```
 
 `--suite legacy`, `device` or `patcher` selects one group. Each historical builder suite runs in its own process to avoid module-name collisions. The runner uses a neutral working directory, produces fresh logs and reports, verifies positive test counts, and opens no devices. It never grants native execution permissions itself. [Current firmware builds](../../firmware/patcher/README.md) use the maintained patcher.
+
+### SOC qualification
+
+Use `soc-snapshot` on Light 1.5.7 and Full 1.6.8. Full accepts `soc-policy` and `set-soc-policy` per addressed pack. Read the [modes, safety limits, commissioning checks and examples](../../docs/firmware/full-detection.md) first. Omitting both transports prints only the frame. After `set-soc-policy`, run `soc-policy` on the same address and connection settings. Compare the stored mode, threshold and spread with the request and check the effective mode separately. The write command checks its reply but does not issue the separate `64/0A` readback.
 
 ### Full 1.6.7 CCL decrease setting
 

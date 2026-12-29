@@ -2,9 +2,9 @@
 
 > **Port notation:** **UART0 = RS485-1/RS485-2 (shared pack bus)**; **UART1 = RS485 pair in the CAN socket**; **UART2 = local display/Bluetooth port**. UART1 carries RS485 traffic; the actual CAN interface uses separate pins in the same socket.
 
-Current firmware profiles are EMU1101-EXT Light 1.5.6 and EMU1101-EXT Full 1.6.7. Addressed parameter/identity access, maintenance, UART0 marker access, UART1 power/RTC access control and storage diagnostics are available from Light 1.5.3 and Full 1.6.3. Shared history, calibration and persisted-capacity/live-energy reads start at Light 1.5.4 and Full 1.6.4. Persistent individual pack lock, verified SOC saving before planned reset and configurable recharge-waiting hard stop are available in Full 1.6.3 and later. The same cumulative image supports master and slaves; each board needs its own compatible firmware. A patched master does not supply patch features to older slaves.
+Current firmware profiles are EMU1101-EXT Light 1.5.7 and EMU1101-EXT Full 1.6.8. Addressed parameter/identity access, maintenance, UART0 marker access, UART1 power/RTC access control and storage diagnostics are available from Light 1.5.3 and Full 1.6.3. Shared history, calibration and persisted-capacity/live-energy reads start at Light 1.5.4 and Full 1.6.4. Persistent individual pack lock, verified SOC saving before planned reset and configurable recharge-waiting hard stop are available in Full 1.6.3 and later. The same cumulative image supports master and slaves; each board needs its own compatible firmware. A patched master does not supply patch features to older slaves.
 
-Light 1.5.6+ / Full 1.6.6+ add [early UART0 poll completion](early-polling.md). The change is active on the master; slave replies keep their existing format. The polling feature itself changes no command, parameter, permission or CAN payload layout. Full 1.6.7 additionally exposes a separate configurable downward CCL step, described below. Identify the polling feature from the firmware version and exact release identity, not from a new capability bit. Faster collection does not remove the ordinary CCL ramp.
+Light 1.5.6+ / Full 1.6.6+ add [early UART0 poll completion](early-polling.md). The change is active on the master; slave replies keep their existing format. The polling feature itself changes no command, parameter, permission or CAN payload layout. Full 1.6.7+ additionally exposes a separate configurable downward CCL step, described below. Identify the polling feature from the firmware version and exact release identity, not from a new capability bit. Faster collection does not remove the ordinary CCL ramp.
 
 ## Ports, addressing and transactions
 
@@ -97,7 +97,7 @@ Permissions occupy existing Group0, `function_switches[0]`, DATA offset 150. The
 
 | Group0 bit | Current meaning | UART1 editing |
 |---|---|---|
-| 0 | 1 permits UART1 A1 and Full 1.6.7 CCL-setting writes | May clear itself; old active value authorizes the write. Re-enable through UART0/UART2. |
+| 0 | 1 permits UART1 A1, CCL and SOC policy writes where supported | May clear itself; old active value authorizes the write. Re-enable through UART0/UART2. |
 | 1 | Existing sensor plausibility function | Preserve unless intentionally edited. |
 | 2 | 1 permits UART1 maintenance start | Protected: change through UART0/UART2 only. |
 | 3 | 1 permits UART1 on/off, reset and RTC setting in both current profiles | Protected: change through UART0/UART2 only. |
@@ -122,10 +122,10 @@ Use Seplos ASCII VER 20, CID1=46, CID2=64, INFO 03, request LENGTH `E002`. Valid
 | 0–2 | 3 | ASCII EXT |
 | 3 | 1 | Format 05 |
 | 4–6 | 3 | Binary OEM version, e.g. 10 06 0D = 16.06.13; FF third component means unknown |
-| 7–9 | 3 | Binary patch version: current Light 01 05 06 or Full 01 06 07 |
+| 7–9 | 3 | Binary patch version: current Light 01 05 07 or Full 01 06 08 |
 | 10–17 | 8 | Immutable concrete-image build ID |
 | 18 | 1 | Existing image flags |
-| 19–20 | 2 | Capability mask, unsigned BE: current Light 000F, Full 001F |
+| 19–20 | 2 | Capability mask, unsigned BE: current Light 002F, Full 007F |
 
 | Image flag hex | Meaning |
 |---|---|
@@ -138,7 +138,7 @@ Use Seplos ASCII VER 20, CID1=46, CID2=64, INFO 03, request LENGTH `E002`. Valid
 | 40 | Verified SOC checkpoint before targeted planned reset |
 | 80 | Configurable hard stop; combine build default and fresh Group0 |
 
-Default Light 1.5.6 flags are 3A (3B with static hard stop); Full 1.6.7 flags are FE (FF with inherited hard default). The [capability matrix](uart-write-capabilities.md) lists exact EHEX hashes. Flags are capabilities/image properties, not runtime permission, lock state, marker state or live MOSFET output. See [release metadata](../../firmware/releases/README.md).
+Default Light 1.5.7 flags are 3A (3B with static hard stop); Full 1.6.8 flags are FE (FF with inherited hard default). The [capability matrix](uart-write-capabilities.md) lists exact EHEX hashes. Flags are capabilities/image properties, not runtime permission, lock state, marker state or live MOSFET output. See [release metadata](../../firmware/releases/README.md).
 
 The current client accepts only the ASCII EXT signature, format 05 and exactly 21 decoded bytes. It rejects other signatures, formats, lengths and unknown capability bits. Retain raw image flags. Patch version and INFO format are separate fields. Revision FF means unknown; `--base-revision` is a caller declaration in the build report.
 
@@ -147,7 +147,7 @@ A timeout or RTN04/RTN05 is not firmware identity and does not establish which b
 ## Remote read discovery and snapshots
 
 EXT05 capability bits 0/1/2/3 identify UART1 history, calibration pages, persisted
-SOC contents and full-width live energy respectively. Both current masks, 000F and 001F, grant
+SOC contents and full-width live energy respectively. Both current masks, 002F and 007F, grant
 all four; bit 4 (0010) separately identifies the configurable CCL step. Require these explicit bits per board; a patch version
 text and existing image flag 20 do not imply support. New reads need no Group0
 permission, maintenance marker or master role. UART2 display behavior is unchanged.
@@ -224,7 +224,7 @@ Immediate ACK can show the new marker and the previous effective count. Confirm 
 
 UART1 is not a bootloader/update port. A physical UART0 connection remains necessary. With a polling master, start maintenance on UART1, confirm fresh status and UART0 silence, then update one isolated bootloader target using the [flash procedure](../tools/flashing.md). Bootloader frames have no pack address. For current full firmware, account for SOC-save delay before reset; validate RFB0100 completely before any write and accept only WFB write acknowledgements. No automatic reset/erase/program retry. The separate OpenBMS updater needs this host behavior; its implementation was not changed by the firmware releases.
 
-The current Light 1.5.6/Full 1.6.7 builds pass their mandatory actual-Thumb groups with modeled peripherals; exact counts are bound by the release metadata. Current EXT05 Light 1.5.4/Full 1.6.4 reference images pass 251/333 groups. The remote history model injects UART1 RX at the EEPROM transfer boundary; deterministic native cases cover enabled timer/protection/CMP handlers and concurrent UART0 reception with deferred parsing, while physical multi-pack UART0 polling remains untested. It does not establish real flash timing, interrupt latency, electrical isolation, current sharing, slave broadcasts or a physical multi-pack bank. No current image was flashed or hardware-tested. Historical isolated-master results remain bound to their archived images and conditions and provide no current-profile hardware evidence.
+The current Light 1.5.7/Full 1.6.8 builds pass their mandatory actual-Thumb groups with modeled peripherals; exact counts are bound by the release metadata. Current EXT05 Light 1.5.4/Full 1.6.4 reference images pass 251/333 groups. The remote history model injects UART1 RX at the EEPROM transfer boundary; deterministic native cases cover enabled timer/protection/CMP handlers and concurrent UART0 reception with deferred parsing, while physical multi-pack UART0 polling remains untested. It does not establish real flash timing, interrupt latency, electrical isolation, current sharing, slave broadcasts or a physical multi-pack bank. No current image was flashed or hardware-tested. Historical isolated-master results remain bound to their archived images and conditions and provide no current-profile hardware evidence.
 
 ## Full 1.6.7 CCL configuration
 
@@ -239,7 +239,7 @@ The firmware permits addressed access at own addresses 0–21, but only the mast
 | Label / group | **EXT — CCL decrease step (master)**, separate from OEM parameters and Function switches |
 | Numeric value | Integer 1–20 inclusive; increment 1; reference default 1 |
 | Unit / help | A per online pack per aggregate update; upward factor fixed at 1; not A/s or an individual pack current limit |
-| Discovery | Fresh `64/03`, EXT05/21 bytes, supported capability bit `0x0010`; current Full mask `0x001F`, current Light `0x000F` |
+| Discovery | Fresh `64/03`, EXT05/21 bytes, supported capability bit `0x0010`; current Full mask `0x007F`, current Light `0x002F` |
 | Read | Addressed ASCII CID2 `64`, one decoded INFO byte `07`; no write permission required |
 | Save | Same CID2, exactly two decoded INFO bytes `08 vv`; use existing UART1 Group0.bit0 authorization |
 | Success | RTN `00`, exact five-byte format `[01, value, 01, 01, 14]` in hex; match requested value on set, then fresh `64/07` readback |
@@ -267,3 +267,9 @@ Tie entity identity and availability to the actual BMS/device and role, not a vo
 - Any Home Assistant entity has the same bounds, availability, non-optimistic confirmation and single-transport behavior. Unsupported devices do not get a writable entity.
 
 [Timing calculations and operational effects](early-polling.md#calculated-timing-across-firmware-versions) are conditional scenarios, not deadlines. The UI should not promise that choosing 10 guarantees a thirteen-second reaction; it takes thirteen ordinary updates for the specific 1560 → 10 A, twelve-online-pack example.
+
+## Final SOC qualification
+
+Read capabilities from each addressed target. Bit `0020` enables `64/09` from Light 1.5.7 and Full 1.6.8. Bit `0040` enables `64/0A` and `64/0B` on Full 1.6.8. Use the [exact wire format and examples](full-detection.md). Show native full, waiting, extra wait, counters, candidate and blocker separately. Display suspended Active distinctly. A candidate alone cannot prove that the pack stopped charging.
+
+Keep this policy outside A1, XML and automatic replication. It applies individually to master and slaves. Default to reading, require explicit writes per address and verify by reading again. UART1 requires Group0.bit0 for writes. Preserve the separate master-only CCL setting. Unknown or absent capabilities must never cause a write probe.

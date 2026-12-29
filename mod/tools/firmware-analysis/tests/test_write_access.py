@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -16,8 +17,10 @@ PUBLIC = ('ext-light.json', 'ext-full.json')
 
 class CatalogueTests(unittest.TestCase):
     def command(self, source, *args):
+        if '--verify' in args:
+            args = (*args, '--images', str(source.parents[3] / 'images'))
         return subprocess.run([sys.executable, '-I', '-B', str(source), *args],
-                              capture_output=True, text=True, cwd='/private/tmp')
+                              capture_output=True, text=True, cwd=tempfile.gettempdir())
 
     def isolated_project(self):
         temp = tempfile.TemporaryDirectory()
@@ -26,15 +29,21 @@ class CatalogueTests(unittest.TestCase):
         analysis = root / 'mod/tools/firmware-analysis'
         shutil.copytree(HERE, analysis, ignore=shutil.ignore_patterns('tests', '__pycache__', 'emulators', 'write_access_revision*', 'write_access_v16.py'))
         shutil.copy2(HERE.parent / '_paths.py', analysis.parent / '_paths.py')
+        location = os.environ.get('SEPLOS_RELEASE_IMAGES')
+        if location:
+            releases = Path(location)
+        else:
+            registry = PROJECT / 'mod/firmware/patcher/corpus.json'
+            releases = PROJECT / json.loads(registry.read_text())['releases']
         for name in PUBLIC:
             original = PROJECT / 'mod/firmware/releases' / name
             target = root / 'mod/firmware/releases' / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(original, target)
             metadata = json.loads(original.read_text())
-            image = root / 'local/releases' / metadata['name']
+            image = root / 'images' / metadata['name']
             image.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(PROJECT / 'local/releases' / metadata['name'], image)
+            shutil.copy2(releases / metadata['name'], image)
         vendor = root / 'vendor/firmware'
         vendor.mkdir(parents=True)
         shutil.copy2(PROJECT / 'vendor/firmware/CAN1101[V16.06.13_PN01_250607].ehex', vendor)
@@ -69,12 +78,12 @@ class CatalogueTests(unittest.TestCase):
         base = module.Image.read(original)
         manifests = root / 'mod/firmware/releases'
         manifests.mkdir(parents=True)
-        images = root / 'local/releases'
+        images = root / 'images'
         images.mkdir(parents=True)
-        for version, flags, name in (('1.5.6', 0x3a, PUBLIC[0]), ('1.6.7', 0xfe, PUBLIC[1])):
+        for version, flags, name in (('1.5.7', 0x3a, PUBLIC[0]), ('1.6.8', 0xfe, PUBLIC[1])):
             app = bytearray(base.app[:0x1000])
             app[4:8] = (0xc1).to_bytes(4, 'little')
-            info = b'EXT\5\x10\6\x0d' + bytes(map(int, version.split('.'))) + b'UPID0000' + bytes([flags]) + (31 if version=='1.6.7' else 15).to_bytes(2,'big')
+            info = b'EXT\5\x10\6\x0d' + bytes(map(int, version.split('.'))) + b'UPID0000' + bytes([flags]) + (127 if version=='1.6.8' else 47).to_bytes(2,'big')
             template = info[:4] + bytes(2) + info[6:]
             app[0x200:0x200+len(template)] = template
             build_id = hashlib.sha256(app).digest()[:8]
@@ -84,7 +93,7 @@ class CatalogueTests(unittest.TestCase):
             image_name = version + '-synthetic.ehex'
             (images / image_name).write_bytes(rendered)
             metadata = dict(patch_version=version, name=image_name, info_format=5, info_bytes=21,
-                            remote_capabilities=31 if version=='1.6.7' else 15, image_flags=flags, build_id=build_id.hex(),
+                            remote_capabilities=127 if version=='1.6.8' else 47, image_flags=flags, build_id=build_id.hex(),
                             info_hex=(info[:10]+build_id+info[18:]).hex(), app_bytes=len(app),
                             app_sha256=image.sha, ehex_sha256=hashlib.sha256(rendered).hexdigest(),
                             extended_diagnostics=True, checkpoint_before_reset=flags==0xfe,
@@ -97,21 +106,21 @@ class CatalogueTests(unittest.TestCase):
         result = self.command(source)
         self.assertEqual(result.returncode, 0, result.stderr)
         data = json.loads(result.stdout)
-        self.assertEqual(set(data['profiles']), {'1.5.6', '1.6.7'})
-        self.assertEqual((len(data['parameters']), len(data['function_bits']), len(data['matrix'])), (87, 64, 24))
+        self.assertEqual(set(data['profiles']), {'1.5.7', '1.6.8'})
+        self.assertEqual((len(data['parameters']), len(data['function_bits']), len(data['matrix'])), (87, 64, 25))
         self.assertEqual([p['index'] for p in data['parameters']], list(range(87)))
         self.assertEqual({(p['group'], p['bit']) for p in data['function_bits']},
                          {(group, bit) for group in range(8) for bit in range(8)})
         for version, profile in data['profiles'].items():
-            self.assertEqual(profile['remote_capabilities'], 31 if version=='1.6.7' else 15)
+            self.assertEqual(profile['remote_capabilities'], 127 if version=='1.6.8' else 47)
             self.assertEqual(profile['info_format'], 5)
             self.assertEqual(profile['power_rtc_enabled_bit3'], 1)
             self.assertEqual(profile['manifest'], 'mod/firmware/releases/' +
-                             ('ext-light.json' if version=='1.5.6' else 'ext-full.json'))
-        self.assertIsNone(data['profiles']['1.5.6']['extended_off_enabled_bit4'])
-        self.assertIsNone(data['profiles']['1.5.6']['lock_status_bit5'])
-        self.assertEqual(data['profiles']['1.6.7']['extended_off_enabled_bit4'], 1)
-        self.assertEqual(data['profiles']['1.6.7']['lock_status_bit5'], 0)
+                             ('ext-light.json' if version=='1.5.7' else 'ext-full.json'))
+        self.assertIsNone(data['profiles']['1.5.7']['extended_off_enabled_bit4'])
+        self.assertIsNone(data['profiles']['1.5.7']['lock_status_bit5'])
+        self.assertEqual(data['profiles']['1.6.8']['extended_off_enabled_bit4'], 1)
+        self.assertEqual(data['profiles']['1.6.8']['lock_status_bit5'], 0)
         rows = data['selected_read_commands']
         for label, command in (('Read one history record', '4B'),
                                ('Read active/stored calibration', '64/05'),
@@ -141,23 +150,23 @@ class CatalogueTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertTrue(report['passed'])
         self.assertFalse(report['hardware_access'])
-        self.assertEqual(set(report['profiles']), {'1.5.6', '1.6.7'})
+        self.assertEqual(set(report['profiles']), {'1.5.7', '1.6.8'})
         for version, profile in report['profiles'].items():
-            self.assertEqual(profile['remote_capabilities'], 31 if version=='1.6.7' else 15)
+            self.assertEqual(profile['remote_capabilities'], 127 if version=='1.6.8' else 47)
             info = bytes.fromhex(profile['info_hex'])
             self.assertEqual(len(info), 21)
-            self.assertEqual(info[18], 0x3a if version=='1.5.6' else 0xfe)
-            self.assertEqual(info[19:], (31 if version=='1.6.7' else 15).to_bytes(2,'big'))
+            self.assertEqual(info[18], 0x3a if version=='1.5.7' else 0xfe)
+            self.assertEqual(info[19:], (127 if version=='1.6.8' else 47).to_bytes(2,'big'))
 
     def test_synthetic_renderer_labels_only_current_profiles_and_canonical_ports(self):
         root, source = self.synthetic_project()
         result = self.command(source, '--markdown')
         self.assertEqual(result.returncode, 0, result.stderr)
         text = result.stdout
-        self.assertIn('EMU1101-EXT Light 1.5.6', text)
-        self.assertIn('EMU1101-EXT Full 1.6.7', text)
+        self.assertIn('EMU1101-EXT Light 1.5.7', text)
+        self.assertIn('EMU1101-EXT Full 1.6.8', text)
         self.assertIn('EXT05 image flags', text)
-        self.assertIn('capability mask u16 BE 000F', text)
+        self.assertIn('capability mask u16 BE 002F', text)
         self.assertIn('| Read one history record |', text)
         self.assertIn('| Read active/stored calibration |', text)
         self.assertIn('| Read persisted capacity/SOC contents |', text)
@@ -168,7 +177,7 @@ class CatalogueTests(unittest.TestCase):
         self.assertIn('Full 1.6.3', text)
         self.assertIn('Light 1.5.4', text)
         self.assertIn('Full 1.6.4', text)
-        self.assertIn('EXT05 patch bytes are 01 05 06 / 01 06 07', text)
+        self.assertIn('EXT05 patch bytes are 01 05 07 / 01 06 08', text)
         self.assertNotIn('@PROFILES@', text)
 
     def test_new_interfaces_are_bold_relative_to_available_OEM_routes(self):
@@ -215,13 +224,13 @@ class CatalogueTests(unittest.TestCase):
 
     def test_current_verify_needs_no_historical_modules_or_build_reports(self):
         root, source = self.isolated_project()
-        self.assertFalse((root / 'local/builds').exists())
+        self.assertEqual({p.name for p in root.iterdir()}, {'vendor', 'mod', 'images'})
         result = self.command(source, '--verify')
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout)
         self.assertTrue(report['passed'])
         self.assertEqual(report['verification'], 'current release hashes and EXT05 metadata; no native emulation')
-        self.assertEqual(set(report['profiles']), {'1.5.6', '1.6.7'})
+        self.assertEqual(set(report['profiles']), {'1.5.7', '1.6.8'})
         result = self.command(source, '--markdown')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('All 87 A1 parameters', result.stdout)
